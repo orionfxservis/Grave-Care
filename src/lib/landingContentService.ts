@@ -275,14 +275,27 @@ export async function fetchPublicPublishedServices(): Promise<CareService[]> {
     // Fallback to dynamic server catalog if Firestore services collection is empty or unavailable
   }
 
-  const serverRes = await fetchServerServices();
-  return (serverRes.services || [])
-    .filter((s) => s.availabilityStatus !== 'unavailable')
-    .map((s) => ({
-      ...s,
-      category: normalizeServiceCategory(s.category),
-      imageUrl: sanitizeSafeMediaUrl(s.imageUrl, bundledImages.get(s.id) || LANDING_ABOUT_IMAGE),
-    }));
+  try {
+    const serverRes = await fetchServerServices();
+    const serverItems = (serverRes.services || [])
+      .filter((s) => s.availabilityStatus !== 'unavailable')
+      .map((s) => ({
+        ...s,
+        category: normalizeServiceCategory(s.category),
+        imageUrl: sanitizeSafeMediaUrl(s.imageUrl, bundledImages.get(s.id) || LANDING_ABOUT_IMAGE),
+      }));
+    if (serverItems.length > 0) {
+      return serverItems;
+    }
+  } catch {
+    // Static hosts (e.g. GitHub Pages) have no /api backend; fall back to bundled catalog.
+  }
+
+  return CARE_SERVICES.filter((s) => s.availabilityStatus !== 'unavailable').map((s) => ({
+    ...s,
+    category: normalizeServiceCategory(s.category),
+    imageUrl: sanitizeSafeMediaUrl(s.imageUrl, bundledImages.get(s.id) || LANDING_ABOUT_IMAGE),
+  }));
 }
 
 export async function fetchPublicAdditionalCharges(): Promise<AdditionalChargeConfig[]> {
@@ -405,10 +418,15 @@ export async function fetchPublicUpcomingSessions(): Promise<VisitingSession[]> 
     // Fallback to dynamic server sessions if Firestore collection is not yet populated
   }
 
-  const serverRes = await fetchServerSessions();
-  return (serverRes.sessions || []).filter(
-    (s) => (s.status === 'open' || s.status === 'full') && isFutureOrTodayIso(s.dateIso),
-  );
+  try {
+    const serverRes = await fetchServerSessions();
+    return (serverRes.sessions || []).filter(
+      (s) => (s.status === 'open' || s.status === 'full') && isFutureOrTodayIso(s.dateIso),
+    );
+  } catch {
+    // Static hosts (e.g. GitHub Pages) have no /api backend.
+    return [];
+  }
 }
 
 export async function fetchPublicWorkProgress(): Promise<PublicWorkProgressItem[]> {
