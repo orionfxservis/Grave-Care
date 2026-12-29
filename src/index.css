@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #183F32;
+  --color-forest-deep: #112D23;
+  --color-forest-soft: #245746;
+  --color-sand: #D8C7A2;
+  --color-sand-light: #EFE8D8;
+  --color-canvas: #F7F5EF;
+  --color-charcoal: #414B47;
+  --color-ink: #1F2623;
+  --color-muted: #65716B;
+  --color-hairline: #E6DFD1;
+
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-urdu: "Noto Nastaliq Urdu", "Plus Jakarta Sans", serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F7F5EF;
+    color: #414B47;
+    scroll-behavior: smooth;
+  }
+
+  html[dir="rtl"] {
+    font-family: var(--font-urdu);
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4 {
+    font-family: var(--font-urdu);
+    line-height: 2.05;
+  }
+
+  html[dir="rtl"] p,
+  html[dir="rtl"] span,
+  html[dir="rtl"] button,
+  html[dir="rtl"] label,
+  html[dir="rtl"] input,
+  html[dir="rtl"] select,
+  html[dir="rtl"] textarea {
+    line-height: 1.9;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  html[dir="rtl"] .font-display {
+    font-family: var(--font-urdu);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes gentleReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes emblemBreath {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+.animate-gentle-reveal {
+  animation: gentleReveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-emblem {
+  animation: emblemBreath 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-reveal,
+  .animate-emblem {
+    animation: none !important;
+    transition: none !important;
+  }
+}
