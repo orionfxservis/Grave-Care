@@ -118,10 +118,10 @@ export function getServiceCategoryLabel(
   return lang === 'ur' ? meta.labelUr : meta.labelEn;
 }
 
-const IMG_AFTER = '/src/assets/images/grave_after_care_1798215663699.jpg';
-const IMG_BEFORE = '/src/assets/images/grave_before_care_1798215663976.jpg';
-const IMG_FLOWERS = '/src/assets/images/grave_flower_offering_1798215664341.jpg';
-const IMG_GARDEN = '/src/assets/images/grave_care_hero_garden_1798215664089.jpg';
+const IMG_AFTER = './src/assets/images/grave_after_care_1798215663699.jpg';
+const IMG_BEFORE = './src/assets/images/grave_before_care_1798215663976.jpg';
+const IMG_FLOWERS = './src/assets/images/grave_flower_offering_1798215664341.jpg';
+const IMG_GARDEN = './src/assets/images/grave_care_hero_garden_1798215664089.jpg';
 
 export const PROPOSED_CARE_SERVICES: CareService[] = [
   // ===========================================================================

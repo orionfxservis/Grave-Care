@@ -70,7 +70,7 @@ export function AppShell({
             onClick={() => onTabChange('home')}
             className="flex items-center gap-2.5 text-start focus-visible:outline-2 focus-visible:outline-[#D8C7A2] rounded-xl"
           >
-            <BrandEmblem size={30} inverted />
+            <BrandEmblem size={38} inverted />
             <div>
               <div className="text-base font-semibold tracking-tight leading-none text-[#F7F5EF]">
                 {t(lang, 'brand')}
@@ -153,7 +153,7 @@ export function AppShell({
               </button>
             ) : (
               <div className="lg:hidden flex items-center shrink-0">
-                <BrandEmblem size={24} />
+                <BrandEmblem size={30} />
               </div>
             )}
             <h1 className="text-sm sm:text-[15px] font-semibold tracking-tight text-[#1F2623] truncate">

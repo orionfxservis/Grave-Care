@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { AdminApp } from './admin/AdminApp.tsx';
 import { LandingPage } from './landing/LandingPage.tsx';
+import { ErrorBoundary } from './components/BrandEmblem.tsx';
 import './index.css';
 
 type AppView = 'landing' | 'customer' | 'admin';
@@ -98,4 +99,8 @@ function GraveCareRoot() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<GraveCareRoot />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary>
+    <GraveCareRoot />
+  </ErrorBoundary>,
+);

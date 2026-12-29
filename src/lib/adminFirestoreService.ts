@@ -314,7 +314,7 @@ const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   businessName: 'Grave Care Pakistan',
   defaultCurrency: 'PKR',
   taxRatePercent: 5,
-  supportEmail: 'support@gravecare.pk',
+  supportEmail: 'gravecaresupport@gmail.com',
   supportWhatsapp: '+92 300 0000000',
   autoApproveAccounts: false,
   updatedAt: '—',
@@ -527,7 +527,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
             additionalChargeLabelEn: data.additionalChargeLabelEn ? String(data.additionalChargeLabelEn) : '',
             additionalChargeLabelUr: data.additionalChargeLabelUr ? String(data.additionalChargeLabelUr) : '',
             samplePricing: Boolean(data.samplePricing),
-            imageUrl: String(data.imageUrl || '/src/assets/images/grave_after_care_1798215663699.jpg'),
+            imageUrl: String(data.imageUrl || './src/assets/images/grave_after_care_1798215663699.jpg'),
             updatedAt: formatDate(data.updatedAt),
           };
         })
@@ -887,7 +887,13 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
         defaultCurrency:
           (settingsData.defaultCurrency as AdminSettings['defaultCurrency']) || 'PKR',
         taxRatePercent: Number(settingsData.taxRatePercent ?? 5),
-        supportEmail: String(settingsData.supportEmail || DEFAULT_ADMIN_SETTINGS.supportEmail),
+        supportEmail: (() => {
+          const rawEmail = String(settingsData.supportEmail || '').trim();
+          if (!rawEmail || rawEmail.toLowerCase() === 'support@gravecare.pk') {
+            return DEFAULT_ADMIN_SETTINGS.supportEmail;
+          }
+          return rawEmail;
+        })(),
         supportWhatsapp: String(
           settingsData.supportWhatsapp || DEFAULT_ADMIN_SETTINGS.supportWhatsapp,
         ),
@@ -1216,7 +1222,7 @@ export async function saveAdminService(params: {
       priceHistory: nextHistory,
       samplePricing: false,
       imageUrl:
-        (params.imageUrl || prev?.imageUrl || '/src/assets/images/grave_after_care_1798215663699.jpg').slice(
+        (params.imageUrl || prev?.imageUrl || './src/assets/images/grave_after_care_1798215663699.jpg').slice(
           0,
           260000,
         ),

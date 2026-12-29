@@ -181,7 +181,7 @@ export function buildInvoicePdfBuffer(inv: PdfInvoiceInput): Buffer {
     '0.30 0.35 0.33',
   );
   drawText(
-    'Grave Care Customer Support | Karachi, Pakistan | support@gravecare.pk',
+    'Grave Care Customer Support | Karachi, Pakistan | gravecaresupport@gmail.com',
     46,
     52,
     8,

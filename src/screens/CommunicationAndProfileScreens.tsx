@@ -1821,7 +1821,7 @@ export function CommunicationAndProfileScreens({
             <div className="p-3 rounded-lg bg-[#F7F5EF] flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-[#183F32] shrink-0" />
               <span dir="ltr" className="font-medium text-[#1F2623]">
-                support@gravecare.pk
+                gravecaresupport@gmail.com
               </span>
             </div>
             <div className="p-3 rounded-lg bg-[#F7F5EF] flex items-center gap-2.5">

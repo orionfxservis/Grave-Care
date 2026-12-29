@@ -888,7 +888,7 @@ function mapPublishedServiceDoc(id: string, data: Record<string, unknown>): Care
       ? String(data.additionalChargeLabelUr)
       : undefined,
     samplePricing: Boolean(data.samplePricing),
-    imageUrl: String(data.imageUrl || '/src/assets/images/grave_after_care_1798215663699.jpg'),
+    imageUrl: String(data.imageUrl || './src/assets/images/grave_after_care_1798215663699.jpg'),
     displayOrder: typeof data.displayOrder === 'number' ? data.displayOrder : 999,
     publishStatus: 'published',
     version: typeof data.version === 'number' ? data.version : 1,

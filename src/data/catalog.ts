@@ -11,11 +11,11 @@ import {
 import { PROPOSED_CARE_SERVICES } from './servicesCatalog';
 
 export const IMAGES = {
-  heroGarden: '/src/assets/images/grave_care_hero_garden_1798215664089.jpg',
-  beforeCare: '/src/assets/images/grave_before_care_1798215663976.jpg',
-  afterCare: '/src/assets/images/grave_after_care_1798215663699.jpg',
-  flowerOffering: '/src/assets/images/grave_flower_offering_1798215664341.jpg',
-  caretakerPortrait: '/src/assets/images/caretaker_portrait_1798215665423.jpg',
+  heroGarden: './src/assets/images/grave_care_hero_garden_1798215664089.jpg',
+  beforeCare: './src/assets/images/grave_before_care_1798215663976.jpg',
+  afterCare: './src/assets/images/grave_after_care_1798215663699.jpg',
+  flowerOffering: './src/assets/images/grave_flower_offering_1798215664341.jpg',
+  caretakerPortrait: './src/assets/images/caretaker_portrait_1798215665423.jpg',
 };
 
 export const COUNTRY_CODES = [

@@ -30,9 +30,9 @@ import {
   VisitingSession,
 } from '../types/app';
 
-export const LANDING_HERO_IMAGE = '/src/assets/images/landing_hero_sanctuary_1798373123345.jpg';
-export const LANDING_ABOUT_IMAGE = '/src/assets/images/landing_about_heritage_1798373123540.jpg';
-export const LANDING_PROGRESS_IMAGE = '/src/assets/images/landing_care_progress_1798373124109.jpg';
+export const LANDING_HERO_IMAGE = './src/assets/images/landing_hero_sanctuary_1798373123345.jpg';
+export const LANDING_ABOUT_IMAGE = './src/assets/images/landing_about_heritage_1798373123540.jpg';
+export const LANDING_PROGRESS_IMAGE = './src/assets/images/landing_care_progress_1798373124109.jpg';
 
 export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
   heroHeadline: 'Care, Respect & Remembrance – Wherever You Are.',
@@ -47,7 +47,7 @@ export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
   aboutDescription:
     'Living overseas often makes it difficult to visit and tend the resting places of parents, elders, and loved ones in Pakistan. Grave Care was created to bridge that distance with reverence, clarity, and accountability. Every assignment follows announced cemetery visiting sessions, transparent published pricing, verified grave documentation, and private visual confirmation upon completion.',
   aboutImageUrl: LANDING_ABOUT_IMAGE,
-  contactEmail: 'support@gravecare.pk',
+  contactEmail: 'gravecaresupport@gmail.com',
   contactWhatsapp: '+92 300 0000000',
   contactAddress: 'Karachi, Pakistan',
   footerDescription:
@@ -56,10 +56,10 @@ export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
   socialInstagram: '',
   socialYoutube: '',
   socialLinkedin: '',
-  privacyPolicyUrl: '/pages/policy.html',
-  termsUrl: '/pages/terms.html',
-  providerAgreementUrl: '/pages/provider-agreement.html',
-  cancellationPolicyUrl: '/pages/cancellation.html',
+  privacyPolicyUrl: './pages/policy.html',
+  termsUrl: './pages/terms.html',
+  providerAgreementUrl: './pages/provider-agreement.html',
+  cancellationPolicyUrl: './pages/cancellation.html',
   seoPageTitle: 'Grave Care Pakistan – Care, Respect & Remembrance',
   seoMetaDescription:
     'Arrange verified grave cleaning, washing, flower placement, and scheduled cemetery visits in Pakistan with private photo and video updates.',
@@ -74,7 +74,13 @@ export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
 export function sanitizeSafeHref(raw: string | undefined | null): string {
   const val = (raw || '').trim();
   if (!val) return '';
-  if (val.startsWith('#') || val.startsWith('?') || val.startsWith('/')) {
+  if (val.startsWith('#') || val.startsWith('?') || val.startsWith('./')) {
+    return val;
+  }
+  if (val.startsWith('/pages/')) {
+    return `.${val}`;
+  }
+  if (val.startsWith('/')) {
     return val;
   }
   try {
@@ -96,7 +102,8 @@ export function sanitizeSafeHref(raw: string | undefined | null): string {
 export function sanitizeSafeMediaUrl(raw: string | undefined | null, fallback = ''): string {
   const val = (raw || '').trim();
   if (!val) return fallback;
-  if (val.startsWith('/src/assets/') || val.startsWith('/assets/')) return val;
+  if (val.startsWith('./src/assets/') || val.startsWith('./assets/')) return val;
+  if (val.startsWith('/src/assets/') || val.startsWith('/assets/')) return `.${val}`;
   if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)) return val;
   try {
     const parsed = new URL(val);
@@ -174,7 +181,13 @@ export async function fetchPublicSiteConfig(): Promise<PublicSiteConfig> {
       aboutDescription:
         clamp(String(d.aboutDescription || ''), 1600) || DEFAULT_PUBLIC_SITE_CONFIG.aboutDescription,
       aboutImageUrl: sanitizeSafeMediaUrl(String(d.aboutImageUrl || ''), LANDING_ABOUT_IMAGE),
-      contactEmail: clamp(String(d.contactEmail || ''), 180) || DEFAULT_PUBLIC_SITE_CONFIG.contactEmail,
+      contactEmail: (() => {
+        const rawEmail = clamp(String(d.contactEmail || ''), 180);
+        if (!rawEmail || rawEmail.toLowerCase() === 'support@gravecare.pk') {
+          return DEFAULT_PUBLIC_SITE_CONFIG.contactEmail;
+        }
+        return rawEmail;
+      })(),
       contactWhatsapp:
         clamp(String(d.contactWhatsapp || ''), 36) || DEFAULT_PUBLIC_SITE_CONFIG.contactWhatsapp,
       contactAddress:

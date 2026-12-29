@@ -197,7 +197,7 @@ const EMPTY_SNAPSHOT: AdminDashboardSnapshot = {
     businessName: 'Grave Care Pakistan',
     defaultCurrency: 'PKR',
     taxRatePercent: 5,
-    supportEmail: 'support@gravecare.pk',
+    supportEmail: 'gravecaresupport@gmail.com',
     supportWhatsapp: '+92 300 0000000',
     autoApproveAccounts: false,
     updatedAt: '—',
@@ -503,7 +503,7 @@ export const AdminApp: React.FC<{
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/12 px-4">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="shrink-0">
-              <BrandEmblem size={30} inverted />
+              <BrandEmblem size={38} inverted />
             </div>
             {!collapsed ? (
               <div className="min-w-0">
@@ -631,7 +631,7 @@ export const AdminApp: React.FC<{
           <div className="flex h-screen w-72 flex-col bg-[#183F32] text-[#F7F5EF] shadow-2xl">
             <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/12 px-4">
               <div className="flex items-center gap-2.5">
-                <BrandEmblem size={26} inverted />
+                <BrandEmblem size={34} inverted />
                 <div>
                   <p className="text-xs font-bold tracking-wide text-[#F7F5EF]">GRAVE CARE</p>
                   <p className="text-[11px] text-[#D8C7A2]">Admin Panel</p>

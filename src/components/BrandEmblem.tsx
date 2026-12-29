@@ -10,6 +10,8 @@ import {
 import { BookingStatus, Language, VerificationStatus } from '../types/app';
 import { getBookingStatusLabel, getVerificationStatusLabel } from '../data/i18n';
 
+export const BRAND_LOGO_SRC = './assets/aistudio/grave_care_logo_7932c296.png';
+
 export function BrandEmblem({
   size = 56,
   inverted = false,
@@ -19,55 +21,22 @@ export function BrandEmblem({
   inverted?: boolean;
   className?: string;
 }) {
-  const stroke = inverted ? '#F7F5EF' : '#183F32';
-  const accent = '#D8C7A2';
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
+    <span
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ${
+        inverted
+          ? 'ring-1 ring-[#D8C7A2]/70 shadow-sm'
+          : 'ring-1 ring-[#E6DFD1] shadow-xs'
+      } ${className}`}
+      style={{ width: size, height: size }}
     >
-      {/* Subtle architectural sanctuary arch */}
-      <path
-        d="M12 52V28C12 16.5 21 9 32 6C43 9 52 16.5 52 28V52"
-        stroke={stroke}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+      <img
+        src={BRAND_LOGO_SRC}
+        alt="Grave Care — Care, Respect & Remembrance"
+        className="h-full w-full object-cover object-center"
+        draggable={false}
       />
-      <path
-        d="M8 52H56"
-        stroke={accent}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      {/* Gentle central botanical leaf / cypress motif */}
-      <path
-        d="M32 48V22"
-        stroke={stroke}
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M32 39C25 37 22 31 23 24C29 25 32 31 32 39Z"
-        stroke={stroke}
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-        fill={inverted ? 'rgba(216,199,162,0.2)' : 'rgba(24,63,50,0.08)'}
-      />
-      <path
-        d="M32 35C39 33 42 27 41 20C35 21 32 27 32 35Z"
-        stroke={stroke}
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-        fill={inverted ? 'rgba(216,199,162,0.2)' : 'rgba(24,63,50,0.08)'}
-      />
-      <circle cx="32" cy="15" r="2.2" fill={accent} />
-    </svg>
+    </span>
   );
 }
 

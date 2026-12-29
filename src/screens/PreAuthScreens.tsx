@@ -135,10 +135,8 @@ export function PreAuthScreens({
         onClick={handleSplashContinue}
         className="min-h-screen bg-[#F7F5EF] flex flex-col items-center justify-center p-8 text-center cursor-pointer select-none"
       >
-        <div className="animate-emblem mb-5">
-          <div className="w-20 h-20 rounded-2xl bg-white border border-[#E6DFD1] shadow-sm flex items-center justify-center mx-auto">
-            <BrandEmblem size={48} />
-          </div>
+        <div className="animate-emblem mb-5 flex justify-center">
+          <BrandEmblem size={96} className="shadow-md" />
         </div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#183F32] tracking-tight animate-gentle-reveal">
           {t(lang, 'brand')}
@@ -239,7 +237,7 @@ export function PreAuthScreens({
         {/* Compact Top Bar: Brand + Language Selector + Skip */}
         <header className="max-w-5xl w-full mx-auto px-4 sm:px-5 h-14 flex items-center justify-between gap-3 border-b border-[#E6DFD1]/80 bg-[#F7F5EF]">
           <div className="flex items-center gap-2 shrink-0">
-            <BrandEmblem size={26} />
+            <BrandEmblem size={34} />
             <span className="font-display text-lg font-semibold text-[#183F32] whitespace-nowrap">
               {t(lang, 'brand')}
             </span>
@@ -452,7 +450,7 @@ export function PreAuthScreens({
       <div className="min-h-screen bg-[#F7F5EF] flex flex-col">
         <div className="max-w-5xl w-full mx-auto px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <BrandEmblem size={32} />
+            <BrandEmblem size={40} />
             <span className="font-display text-2xl font-semibold text-[#183F32]">
               {t(lang, 'brand')}
             </span>
@@ -627,7 +625,7 @@ export function PreAuthScreens({
 
         <div className="flex-1 max-w-md w-full mx-auto px-5 pb-10 flex flex-col justify-center">
           <div className="mb-6">
-            <BrandEmblem size={42} />
+            <BrandEmblem size={58} />
             <h1 className="font-display text-3xl font-semibold text-[#183F32] mt-4">
               {t(lang, 'welcomeBack')}
             </h1>

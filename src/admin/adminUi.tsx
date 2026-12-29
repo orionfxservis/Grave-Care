@@ -192,19 +192,19 @@ export const ADMIN_LABEL_CLS = 'mb-1 block text-[11px] font-semibold uppercase t
 export const PRESET_ADMIN_IMAGES = [
   {
     label: 'Grave After Care',
-    url: '/src/assets/images/grave_after_care_1798215663699.jpg',
+    url: './src/assets/images/grave_after_care_1798215663699.jpg',
   },
   {
     label: 'Floral Offering',
-    url: '/src/assets/images/grave_flower_offering_1798215664341.jpg',
+    url: './src/assets/images/grave_flower_offering_1798215664341.jpg',
   },
   {
     label: 'Cemetery Garden',
-    url: '/src/assets/images/grave_care_hero_garden_1798215664089.jpg',
+    url: './src/assets/images/grave_care_hero_garden_1798215664089.jpg',
   },
   {
     label: 'Before Maintenance',
-    url: '/src/assets/images/grave_before_care_1798215663976.jpg',
+    url: './src/assets/images/grave_before_care_1798215663976.jpg',
   },
 ];
 

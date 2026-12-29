@@ -258,7 +258,7 @@ const ResilientImage: React.FC<{
         role="img"
         aria-label={alt}
       >
-        <BrandEmblem size={44} inverted />
+        <BrandEmblem size={64} inverted />
         <span className="mt-3 font-display text-lg font-semibold tracking-wide text-[#EFE8D8]">
           {fallbackLabel}
         </span>
@@ -670,7 +670,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             }}
             className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
           >
-            <BrandEmblem size={34} />
+            <BrandEmblem size={42} />
             <span className="font-display text-2xl font-bold tracking-tight text-[#183F32]">
               {isUr ? 'گریو کیئر' : 'Grave Care'}
             </span>
@@ -678,7 +678,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-5 xl:flex"
+            className="hidden items-center gap-3.5 2xl:gap-5 xl:flex"
           >
             {NAV_LINKS.map((link) => (
               <a
@@ -688,7 +688,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   e.preventDefault();
                   scrollToSection(link.id);
                 }}
-                className="whitespace-nowrap shrink-0 text-sm font-medium text-[#414B47] transition-colors hover:text-[#183F32] hover:underline hover:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
+                className="whitespace-nowrap shrink-0 text-[13px] 2xl:text-sm font-medium text-[#414B47] transition-colors hover:text-[#183F32] hover:underline hover:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
               >
                 {isUr ? link.labelUr : link.label}
               </a>
@@ -739,9 +739,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={onOpenCustomerApp}
-              className="inline-flex h-10 items-center justify-center whitespace-nowrap shrink-0 rounded-xl bg-[#183F32] px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2"
+              className="inline-flex min-h-10 max-w-[200px] sm:max-w-none items-center justify-center rounded-xl bg-[#183F32] px-3 py-1.5 sm:px-3.5 text-center text-[11px] sm:text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2 xl:max-w-[195px] 2xl:max-w-none 2xl:whitespace-nowrap"
             >
-              {isUr ? 'لاگ ان / رجسٹر' : 'Login / Register'}
+              {isUr
+                ? 'لاگ ان / رجسٹر کے لیے موبائل ایپ ڈاؤن لوڈ کریں'
+                : 'For Login / Register download Mobile App'}
             </button>
             <button
               type="button"
@@ -834,7 +836,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      handleCtaLink(siteConfig.heroPrimaryCtaLink, onOpenCustomerApp)
+                      setBookingNotice({
+                        title: isUr ? 'سروس بک کریں' : 'Book a Service',
+                        priceLabel: isUr ? 'گریو کیئر موبائل ایپ' : 'Grave Care Mobile App',
+                      })
                     }
                     className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#183F32] px-6 py-3 text-sm font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2"
                   >
@@ -2154,7 +2159,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {/* Brand Column */}
             <div className="lg:col-span-4">
               <div className="flex items-center gap-2.5">
-                <BrandEmblem size={36} inverted />
+                <BrandEmblem size={46} inverted />
                 <span className="font-display text-2xl font-bold tracking-wide text-[#F7F5EF]">
                   {isUr ? 'گریو کیئر' : 'Grave Care'}
                 </span>
@@ -2365,7 +2370,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <ul className="mt-3 space-y-2 text-sm text-[#EFE8D8]/85">
                 <li>
                   <a
-                    href={sanitizeSafeHref(siteConfig.privacyPolicyUrl) || '/pages/policy.html'}
+                    href={sanitizeSafeHref(siteConfig.privacyPolicyUrl) || './pages/policy.html'}
                     className="transition-colors hover:text-white"
                   >
                     {isUr ? 'رازداری کی پالیسی' : 'Privacy Policy'}
@@ -2373,7 +2378,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </li>
                 <li>
                   <a
-                    href={sanitizeSafeHref(siteConfig.termsUrl) || '/pages/terms.html'}
+                    href={sanitizeSafeHref(siteConfig.termsUrl) || './pages/terms.html'}
                     className="transition-colors hover:text-white"
                   >
                     {isUr ? 'شرائط و ضوابط' : 'Terms & Conditions'}
@@ -2383,7 +2388,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <a
                     href={
                       sanitizeSafeHref(siteConfig.providerAgreementUrl) ||
-                      '/pages/provider-agreement.html'
+                      './pages/provider-agreement.html'
                     }
                     className="transition-colors hover:text-white"
                   >
@@ -2394,7 +2399,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <a
                     href={
                       sanitizeSafeHref(siteConfig.cancellationPolicyUrl) ||
-                      '/pages/cancellation.html'
+                      './pages/cancellation.html'
                     }
                     className="transition-colors hover:text-white"
                   >
