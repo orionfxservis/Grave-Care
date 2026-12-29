@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   ExternalLink,
   Eye,
   FileCheck2,
@@ -15,6 +18,7 @@ import {
   MessageCircle,
   Play,
   RefreshCw,
+  Share,
   ShieldCheck,
   Smartphone,
   Star,
@@ -22,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandEmblem } from '../components/BrandEmblem';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
   DEFAULT_PUBLIC_SITE_CONFIG,
   fetchPublicAdditionalCharges,
@@ -326,6 +331,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     messageEn?: string;
     messageUr?: string;
   } | null>(null);
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [copiedAppLink, setCopiedAppLink] = useState(false);
+
+  const handleDownloadMobileApp = useCallback(async () => {
+    if (isInstalled) {
+      onOpenCustomerApp();
+      return;
+    }
+    if (isInstallable) {
+      await install();
+      return;
+    }
+    setShowInstallModal(true);
+  }, [install, isInstallable, isInstalled, onOpenCustomerApp]);
+
+  const handleCopyAppLink = useCallback(async () => {
+    const appUrl = new URL('./?view=customer', window.location.href).toString();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(appUrl);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = appUrl;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+      setCopiedAppLink(true);
+      window.setTimeout(() => setCopiedAppLink(false), 2500);
+    } catch {
+      setCopiedAppLink(false);
+    }
+  }, []);
 
   // Contact form state
   const formLoadedAtRef = useRef<number>(Date.now());
@@ -738,12 +781,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
             <button
               type="button"
-              onClick={onOpenCustomerApp}
-              className="inline-flex min-h-10 max-w-[200px] sm:max-w-none items-center justify-center rounded-xl bg-[#183F32] px-3 py-1.5 sm:px-3.5 text-center text-[11px] sm:text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2 xl:max-w-[195px] 2xl:max-w-none 2xl:whitespace-nowrap"
+              onClick={() => void handleDownloadMobileApp()}
+              className="inline-flex min-h-10 max-w-[200px] sm:max-w-none items-center justify-center gap-1.5 rounded-xl bg-[#183F32] px-3 py-1.5 sm:px-3.5 text-center text-[11px] sm:text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2 xl:max-w-[215px] 2xl:max-w-none 2xl:whitespace-nowrap"
             >
-              {isUr
-                ? 'لاگ ان / رجسٹر کے لیے موبائل ایپ ڈاؤن لوڈ کریں'
-                : 'For Login / Register download Mobile App'}
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isUr
+                  ? 'لاگ ان / رجسٹر کے لیے موبائل ایپ ڈاؤن لوڈ کریں'
+                  : 'For Login / Register download Mobile App'}
+              </span>
             </button>
             <button
               type="button"
@@ -2706,6 +2752,142 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="rounded-xl bg-[#183F32] px-5 py-2.5 text-xs font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23]"
               >
                 {isUr ? 'ٹھیک ہے' : 'OK, Got It'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* MODAL: Download / Install Mobile App (PWA) */}
+      {showInstallModal ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isUr ? 'موبائل ایپ ڈاؤن لوڈ کریں' : 'Download Mobile App'}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/65 p-4 backdrop-blur-xs"
+          onClick={() => setShowInstallModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E6DFD1] bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#E6DFD1] pb-4">
+              <div className="flex items-center gap-3">
+                <BrandEmblem size={44} />
+                <div>
+                  <h2 className="font-display text-xl font-bold leading-snug text-[#183F32]">
+                    {isUr ? 'گریو کیئر موبائل ایپ' : 'Grave Care Mobile App'}
+                  </h2>
+                  <p className="text-xs text-[#65716B]">
+                    {isUr
+                      ? 'لاگ ان، رجسٹریشن اور بکنگ کے لیے انسٹال کریں'
+                      : 'Install on your phone for login, registration & bookings'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label={isUr ? 'بند کریں' : 'Close install dialog'}
+                onClick={() => setShowInstallModal(false)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E6DFD1] text-[#414B47] hover:bg-[#F7F5EF]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {isInstallable ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const accepted = await install();
+                    if (accepted) setShowInstallModal(false);
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#183F32] px-4 py-3 text-sm font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23]"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{isUr ? 'موبائل ایپ انسٹال کریں' : 'Install Mobile App'}</span>
+                </button>
+              ) : null}
+
+              <div
+                className={`rounded-xl border p-3.5 ${
+                  isIOS
+                    ? 'border-[#183F32]/40 bg-[#EFE8D8]/50'
+                    : 'border-[#E6DFD1] bg-[#F7F5EF]'
+                }`}
+              >
+                <p className="flex items-center gap-2 text-xs font-semibold text-[#183F32]">
+                  <Share className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isUr ? 'آئی فون / آئی پیڈ (Safari)' : 'iPhone / iPad (Safari)'}</span>
+                </p>
+                <ol className="mt-2 list-decimal space-y-1 ps-5 text-xs leading-relaxed text-[#414B47]">
+                  <li>
+                    {isUr
+                      ? 'نیچے موجود Share بٹن پر ٹیپ کریں۔'
+                      : 'Tap the Share button at the bottom of Safari.'}
+                  </li>
+                  <li>
+                    {isUr
+                      ? 'Add to Home Screen منتخب کریں اور Add پر ٹیپ کریں۔'
+                      : 'Scroll down, tap Add to Home Screen, then tap Add.'}
+                  </li>
+                </ol>
+              </div>
+
+              <div
+                className={`rounded-xl border p-3.5 ${
+                  !isIOS
+                    ? 'border-[#D8C7A2]/80 bg-[#F7F5EF]'
+                    : 'border-[#E6DFD1] bg-[#F7F5EF]'
+                }`}
+              >
+                <p className="flex items-center gap-2 text-xs font-semibold text-[#183F32]">
+                  <Smartphone className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isUr ? 'اینڈرائیڈ (Chrome / Edge)' : 'Android (Chrome / Edge)'}</span>
+                </p>
+                <ol className="mt-2 list-decimal space-y-1 ps-5 text-xs leading-relaxed text-[#414B47]">
+                  <li>
+                    {isUr
+                      ? 'براؤزر کے مینو (⋮) پر ٹیپ کریں۔'
+                      : 'Tap the browser menu (⋮) in the top corner.'}
+                  </li>
+                  <li>
+                    {isUr
+                      ? 'Install app یا Add to Home screen منتخب کریں۔'
+                      : 'Select Install app or Add to Home screen.'}
+                  </li>
+                </ol>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => void handleCopyAppLink()}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E6DFD1] bg-white px-4 py-2.5 text-xs font-semibold text-[#183F32] transition-colors hover:bg-[#F7F5EF]"
+              >
+                {copiedAppLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>{isUr ? 'لنک کاپی ہو گیا!' : 'Copied!'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>{isUr ? 'ایپ کا لنک کاپی کریں' : 'Copy Mobile App Link'}</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowInstallModal(false);
+                  onOpenCustomerApp();
+                }}
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#183F32] px-4 py-2.5 text-xs font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23]"
+              >
+                {isUr ? 'کسٹمر ایپ کھولیں' : 'Open Customer App'}
               </button>
             </div>
           </div>

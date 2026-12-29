@@ -1520,8 +1520,25 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
+    });
+    // HMR is disabled in this environment; prevent @vite/client from opening a failing WS.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (result?.code) {
+          const patched = result.code.replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR disabled in preview: skipping WebSocket connect */',
+          );
+          res.type('application/javascript').send(patched);
+          return;
+        }
+      } catch {
+        // Fall through to Vite's default middleware if transformRequest fails.
+      }
+      next();
     });
     app.use(vite.middlewares);
   } else {
