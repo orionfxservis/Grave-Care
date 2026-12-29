@@ -122,7 +122,7 @@ export const AdminSessionsSection: React.FC<{
 
   const [form, setForm] = useState({
     sessionCode: '',
-    title: 'Karachi Cemetery Visit',
+    title: DEFAULT_KARACHI_CEMETERIES[0].name,
     city: 'Karachi',
     cemeteryName: DEFAULT_KARACHI_CEMETERIES[0].name,
     cemeteryAddress: DEFAULT_KARACHI_CEMETERIES[0].address,
@@ -230,7 +230,7 @@ export const AdminSessionsSection: React.FC<{
       .map((s) => s.id);
     setForm({
       sessionCode: autoCode,
-      title: `${firstCem.city} Cemetery Visit — ${firstCem.name}`,
+      title: firstCem.name,
       city: firstCem.city || 'Karachi',
       cemeteryName: firstCem.name,
       cemeteryAddress: firstCem.address,
@@ -642,13 +642,30 @@ export const AdminSessionsSection: React.FC<{
                 </div>
                 <div className="md:col-span-2">
                   <label className={ADMIN_LABEL_CLS}>Session Title</label>
-                  <input
+                  <select
                     required
                     value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder="e.g. Karachi Cemetery Visit"
+                    onChange={(e) => {
+                      const picked = cemeteryOptions.find((c) => c.name === e.target.value);
+                      setForm({
+                        ...form,
+                        title: e.target.value,
+                        cemeteryName: picked ? picked.name : form.cemeteryName,
+                        cemeteryAddress: picked ? picked.address : form.cemeteryAddress,
+                        city: picked ? picked.city : form.city,
+                      });
+                    }}
                     className={ADMIN_INPUT_CLS}
-                  />
+                  >
+                    {form.title && !cemeteryOptions.some((c) => c.name === form.title) ? (
+                      <option value={form.title}>{form.title}</option>
+                    ) : null}
+                    {cemeteryOptions.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name} ({c.city})
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className={ADMIN_LABEL_CLS}>City</label>
@@ -668,6 +685,7 @@ export const AdminSessionsSection: React.FC<{
                       const picked = cemeteryOptions.find((c) => c.name === e.target.value);
                       setForm({
                         ...form,
+                        title: e.target.value,
                         cemeteryName: e.target.value,
                         cemeteryAddress: picked ? picked.address : form.cemeteryAddress,
                         city: picked ? picked.city : form.city,
