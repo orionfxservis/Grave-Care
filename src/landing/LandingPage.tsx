@@ -774,13 +774,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <button
               type="button"
-              onClick={onOpenAdminLogin}
-              className="hidden whitespace-nowrap shrink-0 text-xs font-medium text-[#65716B] transition-colors hover:text-[#183F32] md:inline-block"
-            >
-              {isUr ? 'ایڈمن لاگ ان' : 'Admin Login'}
-            </button>
-            <button
-              type="button"
               onClick={() => void handleDownloadMobileApp()}
               className="inline-flex min-h-10 max-w-[200px] sm:max-w-none items-center justify-center gap-1.5 rounded-xl bg-[#183F32] px-3 py-1.5 sm:px-3.5 text-center text-[11px] sm:text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2 xl:max-w-[215px] 2xl:max-w-none 2xl:whitespace-nowrap"
             >
@@ -824,17 +817,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </a>
               ))}
             </div>
-            <div className="mx-auto mt-3 flex flex-wrap max-w-7xl items-center justify-between gap-3 border-t border-[#E6DFD1] pt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenAdminLogin();
-                }}
-                className="text-xs font-medium text-[#65716B] hover:text-[#183F32]"
-              >
-                {isUr ? 'ایڈمن لاگ ان' : 'Authorized Admin Login'}
-              </button>
+            <div className="mx-auto mt-3 flex flex-wrap max-w-7xl items-center justify-end gap-3 border-t border-[#E6DFD1] pt-3">
               <button
                 type="button"
                 onClick={() => {

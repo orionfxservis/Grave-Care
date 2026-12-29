@@ -360,8 +360,6 @@ export const AdminApp: React.FC<{
     }
   };
 
-  const [emailModalOpen, setEmailModalOpen] = useState(false);
-
   const handleGoToCustomerApp = () => {
     if (onSwitchToCustomerApp) {
       onSwitchToCustomerApp();
@@ -372,7 +370,6 @@ export const AdminApp: React.FC<{
 
   const requireAdminOrPrompt = useCallback((): boolean => {
     if (authUser && isAdmin) return true;
-    setEmailModalOpen(true);
     showToast('Please sign in with your verified Administrator account to modify live Firebase records.');
     return false;
   }, [authUser, isAdmin, showToast]);
@@ -492,6 +489,190 @@ export const AdminApp: React.FC<{
     );
   };
 
+  if (authChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F5EF] p-6 text-[#183F32]">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#E6DFD1] bg-white px-8 py-7 shadow-sm">
+          <BrandEmblem size={48} />
+          <p className="text-xs font-semibold tracking-wide text-[#414B47]">
+            Checking administrator session…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser || !isAdmin) {
+    const needsVerification =
+      Boolean(authUser) && isAuthorizedAdminEmail(authUser?.email) && !authUser?.emailVerified;
+
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F5EF] p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-2xl border border-[#E6DFD1] bg-white p-6 shadow-lg sm:p-7">
+          <div className="flex flex-col items-center text-center">
+            <BrandEmblem size={56} />
+            <h1 className="mt-4 font-display text-2xl font-bold text-[#183F32]">
+              Grave Care Admin Login
+            </h1>
+            <p className="mt-1 text-xs leading-relaxed text-[#65716B]">
+              Sign in with your authorized administrator email and password to access the dashboard.
+            </p>
+          </div>
+
+          {authError ? (
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800">
+              {authError}
+            </div>
+          ) : null}
+
+          {toast ? (
+            <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-[#D8C7A2] bg-[#EFE8D8] px-3.5 py-2.5 text-xs font-medium text-[#183F32]">
+              <span>{toast}</span>
+              <button type="button" onClick={() => setToast('')} className="text-[#183F32]">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : null}
+
+          {authUser ? (
+            <div className="mt-5 space-y-3 rounded-xl border border-[#D8C7A2]/80 bg-[#F7F5EF] p-4 text-xs">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#183F32]" />
+                <div>
+                  {needsVerification ? (
+                    <>
+                      <p className="font-semibold text-[#1F2623]">
+                        Verify Administrator Email ({authUser.email})
+                      </p>
+                      <p className="mt-1 leading-relaxed text-[#65716B]">
+                        Your email is authorized, but Firebase requires verification before unlocking
+                        the Admin Dashboard. Send a verification email, click the link in your inbox,
+                        then refresh.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-semibold text-[#1F2623]">
+                        Signed in as {authUser.email}
+                      </p>
+                      <p className="mt-1 leading-relaxed text-[#65716B]">
+                        This account does not have administrator access. Sign out and log in with
+                        your authorized administrator account.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
+                {needsVerification ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handleSendAdminVerificationEmail}
+                      className="h-9 w-full rounded-lg bg-[#183F32] text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23] disabled:opacity-50"
+                    >
+                      Send Verification Email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handleRefreshVerificationStatus}
+                      className="h-9 w-full rounded-lg border border-[#D8C7A2] bg-white text-xs font-semibold text-[#183F32] hover:bg-[#EFE8D8]/60 disabled:opacity-50"
+                    >
+                      Refresh Status
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => signOut(auth)}
+                  className="h-9 w-full rounded-lg border border-[#E6DFD1] bg-white text-xs font-semibold text-[#1F2623] hover:bg-[#F7F5EF]"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <form
+                onSubmit={async (e) => {
+                  await handleEmailSignIn(e);
+                }}
+                className="mt-5 space-y-3.5"
+              >
+                <div>
+                  <label htmlFor="admin-login-email" className={ADMIN_LABEL_CLS}>
+                    Administrator Email
+                  </label>
+                  <input
+                    id="admin-login-email"
+                    required
+                    type="email"
+                    autoComplete="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder="admin@orionfx.net"
+                    className={ADMIN_INPUT_CLS}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="admin-login-password" className={ADMIN_LABEL_CLS}>
+                    Password
+                  </label>
+                  <input
+                    id="admin-login-password"
+                    required
+                    type="password"
+                    autoComplete="current-password"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="••••••••"
+                    className={ADMIN_INPUT_CLS}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#183F32] text-xs font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23] disabled:opacity-50"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>{authBusy ? 'Signing in…' : 'Sign In'}</span>
+                </button>
+              </form>
+
+              <div className="my-4 flex items-center gap-2 text-[11px] text-[#65716B]">
+                <div className="h-px flex-1 bg-[#E6DFD1]" />
+                <span>OR</span>
+                <div className="h-px flex-1 bg-[#E6DFD1]" />
+              </div>
+
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={handleGoogleSignIn}
+                className="h-10 w-full rounded-xl border border-[#D8C7A2] bg-white text-xs font-semibold text-[#183F32] transition-colors hover:bg-[#EFE8D8]/60 disabled:opacity-50"
+              >
+                {authBusy ? 'Signing in…' : 'Continue with Authorized Google Account'}
+              </button>
+            </>
+          )}
+
+          {onSwitchToLandingPage ? (
+            <button
+              type="button"
+              onClick={onSwitchToLandingPage}
+              className="mt-5 w-full text-center text-xs font-medium text-[#65716B] hover:text-[#183F32]"
+            >
+              ← Back to Website
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen overflow-hidden bg-[#F7F5EF] text-[#1F2623]">
       {/* Fixed Dark Green Desktop Sidebar (Only inner menu nav scrolls up & down) */}
@@ -603,25 +784,14 @@ export const AdminApp: React.FC<{
             <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#D8C7A2]" />
             {!collapsed ? <span>Customer Mobile App</span> : null}
           </button>
-          {authUser ? (
-            <button
-              type="button"
-              onClick={() => signOut(auth)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#F7F5EF]/75 hover:bg-white/10 hover:text-[#F7F5EF]"
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed ? <span>Sign Out</span> : null}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setEmailModalOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F7F5EF] px-3 py-2 text-xs font-semibold text-[#183F32] hover:bg-white"
-            >
-              <Lock className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed ? <span>Admin Sign In</span> : null}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => signOut(auth)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#F7F5EF]/75 hover:bg-white/10 hover:text-[#F7F5EF]"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            {!collapsed ? <span>Sign Out</span> : null}
+          </button>
         </div>
       </aside>
 
@@ -872,110 +1042,6 @@ export const AdminApp: React.FC<{
           </div>
         </header>
 
-        {/* Inline Admin Auth Status Banner (shown only until verified admin signs in) */}
-        {!authChecking && (!authUser || !isAdmin) ? (
-          <div className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D8C7A2] bg-white px-4 py-3 shadow-xs lg:mx-6">
-            <div className="flex items-start gap-2.5 text-xs">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#183F32]" />
-              <div>
-                {authUser && !isAdmin ? (
-                  isAuthorizedAdminEmail(authUser.email) && !authUser.emailVerified ? (
-                    <>
-                      <p className="font-semibold text-[#1F2623]">
-                        Verify Administrator Email ({authUser.email})
-                      </p>
-                      <p className="text-[#65716B]">
-                        This email is authorized as an administrator, but Firebase requires email verification before unlocking Firestore access.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-semibold text-[#1F2623]">
-                        Signed in as {authUser.email} (Customer Account)
-                      </p>
-                      <p className="text-[#65716B]">
-                        Live admin records are protected by Firestore rules. Sign in with an authorized
-                        verified administrator account or open the Customer Mobile App.
-                      </p>
-                    </>
-                  )
-                ) : (
-                  <>
-                    <p className="font-semibold text-[#1F2623]">
-                      Connect Administrator Account to Load Live Firebase Data
-                    </p>
-                    <p className="text-[#65716B]">
-                      All dashboard metrics are connected directly to Firestore with zero sample
-                      numbers. Sign in with your verified admin account to view and manage live records.
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {authUser && !isAdmin ? (
-                <>
-                  {isAuthorizedAdminEmail(authUser.email) && !authUser.emailVerified ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={authBusy}
-                        onClick={handleSendAdminVerificationEmail}
-                        className="h-8 rounded-lg bg-[#183F32] px-3 text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23] disabled:opacity-50"
-                      >
-                        Send Verification Email
-                      </button>
-                      <button
-                        type="button"
-                        disabled={authBusy}
-                        onClick={handleRefreshVerificationStatus}
-                        className="h-8 rounded-lg border border-[#D8C7A2] bg-white px-3 text-xs font-semibold text-[#183F32] hover:bg-[#EFE8D8]/60 disabled:opacity-50"
-                      >
-                        Refresh Status
-                      </button>
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => signOut(auth)}
-                    className="h-8 rounded-lg border border-[#E6DFD1] bg-white px-3 text-xs font-semibold text-[#1F2623] hover:bg-[#F7F5EF]"
-                  >
-                    Sign Out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={handleGoogleSignIn}
-                    className="h-8 rounded-lg bg-[#183F32] px-3 text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23] disabled:opacity-50"
-                  >
-                    {authBusy ? 'Signing in…' : 'Sign In with Google'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthError('');
-                      setEmailModalOpen(true);
-                    }}
-                    className="h-8 rounded-lg border border-[#D8C7A2] bg-white px-3 text-xs font-semibold text-[#183F32] hover:bg-[#EFE8D8]/60"
-                  >
-                    Email Sign In
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={handleGoToCustomerApp}
-                className="h-8 rounded-lg border border-[#E6DFD1] bg-[#EFE8D8] px-3 text-xs font-semibold text-[#183F32] hover:bg-[#E6DFD1]"
-              >
-                Switch to Mobile App
-              </button>
-            </div>
-          </div>
-        ) : null}
-
         {/* Live Toast Banner */}
         {toast ? (
           <div className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#D8C7A2] bg-[#EFE8D8] px-4 py-2.5 text-xs font-medium text-[#183F32] lg:mx-6">
@@ -986,85 +1052,6 @@ export const AdminApp: React.FC<{
             <button type="button" onClick={() => setToast('')} className="text-[#183F32]">
               <X className="h-3.5 w-3.5" />
             </button>
-          </div>
-        ) : null}
-
-        {/* Email Sign-In Modal */}
-        {emailModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4 backdrop-blur-[1px]">
-            <div className="w-full max-w-md rounded-2xl border border-[#E6DFD1] bg-white p-6 shadow-xl">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-[#183F32]" />
-                  <h3 className="text-sm font-bold text-[#183F32]">Administrator Sign In</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEmailModalOpen(false)}
-                  className="text-[#65716B] hover:text-[#183F32]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              {authError ? (
-                <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                  {authError}
-                </div>
-              ) : null}
-              <form
-                onSubmit={async (e) => {
-                  const ok = await handleEmailSignIn(e);
-                  if (ok) setEmailModalOpen(false);
-                }}
-                className="mt-4 space-y-3"
-              >
-                <div>
-                  <label className={ADMIN_LABEL_CLS}>Administrator Email</label>
-                  <input
-                    required
-                    type="email"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="admin@orionfx.net"
-                    className={ADMIN_INPUT_CLS}
-                  />
-                </div>
-                <div>
-                  <label className={ADMIN_LABEL_CLS}>Password</label>
-                  <input
-                    required
-                    type="password"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    placeholder="••••••••"
-                    className={ADMIN_INPUT_CLS}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={authBusy}
-                  className="h-9 w-full rounded-lg bg-[#183F32] text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23] disabled:opacity-50"
-                >
-                  {authBusy ? 'Signing in…' : 'Sign In'}
-                </button>
-              </form>
-              <div className="my-3 flex items-center gap-2 text-[11px] text-[#65716B]">
-                <div className="h-px flex-1 bg-[#E6DFD1]" />
-                <span>OR</span>
-                <div className="h-px flex-1 bg-[#E6DFD1]" />
-              </div>
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={async () => {
-                  const ok = await handleGoogleSignIn();
-                  if (ok) setEmailModalOpen(false);
-                }}
-                className="h-9 w-full rounded-lg border border-[#D8C7A2] bg-white text-xs font-semibold text-[#183F32] hover:bg-[#EFE8D8]/60"
-              >
-                Continue with Authorized Google Account
-              </button>
-            </div>
           </div>
         ) : null}
 
