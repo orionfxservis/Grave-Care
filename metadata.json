@@ -1,0 +1,8 @@
+{
+  "name": "Grave Care",
+  "description": "Care, Respect & Remembrance — Register loved ones' graves in Pakistan, schedule verified maintenance visits, and receive private before-and-after photo and video updates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

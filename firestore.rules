@@ -1,0 +1,1847 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Hardened Global Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) ||
+        request.auth.token.email == 'iMFaisalHussain@gmail.com' ||
+        request.auth.token.email == 'imfaisalhussain@gmail.com' ||
+        request.auth.token.email == 'admin@orionfx.net'
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'preferredLanguage',
+          'role',
+          'emailVerified',
+          'mobileVerified',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'countryCode',
+          'mobileNumber',
+          'whatsappNumber',
+          'countryOfResidence',
+          'preferredLanguage',
+          'role',
+          'emailVerified',
+          'mobileVerified',
+          'accountStatus',
+          'accountStatusNote',
+          'reviewedBy',
+          'reviewedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.email, 3, 180) &&
+        isOptionalBoundedString(data, 'countryCode', 8) &&
+        isOptionalBoundedString(data, 'mobileNumber', 24) &&
+        isOptionalBoundedString(data, 'whatsappNumber', 28) &&
+        isOptionalBoundedString(data, 'countryOfResidence', 80) &&
+        data.preferredLanguage in ['en', 'ur'] &&
+        data.role in ['customer', 'caretaker', 'admin'] &&
+        data.emailVerified is bool &&
+        data.mobileVerified is bool &&
+        (!('accountStatus' in data) || data.accountStatus in ['pending', 'approved', 'rejected', 'info_requested', 'suspended']) &&
+        isOptionalBoundedString(data, 'accountStatusNote', 500) &&
+        isOptionalBoundedString(data, 'reviewedBy', 128) &&
+        (!('reviewedAt' in data) || data.reviewedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGrave(data) {
+      return data.keys().hasAll([
+          'graveCode',
+          'registrationRef',
+          'ownerId',
+          'deceasedFullName',
+          'fatherOrSpouseName',
+          'dateOfDeath',
+          'relationship',
+          'country',
+          'city',
+          'cemeteryName',
+          'cemeteryAddress',
+          'graveNumber',
+          'verificationStatus',
+          'declarationAccepted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'graveCode',
+          'registrationRef',
+          'ownerId',
+          'deceasedFullName',
+          'fatherOrSpouseName',
+          'dateOfBirth',
+          'dateOfDeath',
+          'gender',
+          'relationship',
+          'additionalInfo',
+          'country',
+          'city',
+          'cemeteryName',
+          'cemeteryAddress',
+          'block',
+          'section',
+          'graveNumber',
+          'rowNumber',
+          'plotNumber',
+          'nearbyLandmark',
+          'gpsCoordinates',
+          'verificationStatus',
+          'reviewNote',
+          'declarationAccepted',
+          'lastMaintenanceDate',
+          'nextScheduledVisit',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.graveCode, 6, 32) &&
+        data.graveCode.matches('^GC-[A-Z]{3}-[0-9]{4}-[0-9]{4}$') &&
+        isBoundedString(data.registrationRef, 8, 36) &&
+        data.registrationRef.matches('^REG-[0-9]{4}-[A-Z0-9]{6}$') &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.deceasedFullName, 2, 120) &&
+        isBoundedString(data.fatherOrSpouseName, 2, 120) &&
+        isOptionalBoundedString(data, 'dateOfBirth', 20) &&
+        isBoundedString(data.dateOfDeath, 4, 20) &&
+        (!('gender' in data) || data.gender in ['male', 'female', 'unspecified']) &&
+        isBoundedString(data.relationship, 2, 60) &&
+        isOptionalBoundedString(data, 'additionalInfo', 600) &&
+        isBoundedString(data.country, 2, 40) &&
+        isBoundedString(data.city, 2, 60) &&
+        isBoundedString(data.cemeteryName, 2, 140) &&
+        isBoundedString(data.cemeteryAddress, 4, 240) &&
+        isOptionalBoundedString(data, 'block', 60) &&
+        isOptionalBoundedString(data, 'section', 60) &&
+        isBoundedString(data.graveNumber, 1, 40) &&
+        isOptionalBoundedString(data, 'rowNumber', 40) &&
+        isOptionalBoundedString(data, 'plotNumber', 40) &&
+        isOptionalBoundedString(data, 'nearbyLandmark', 160) &&
+        isOptionalBoundedString(data, 'gpsCoordinates', 64) &&
+        data.verificationStatus in [
+          'pending_verification',
+          'under_review',
+          'verified',
+          'rejected',
+          'additional_documents_required'
+        ] &&
+        isOptionalBoundedString(data, 'reviewNote', 500) &&
+        data.declarationAccepted is bool &&
+        isOptionalBoundedString(data, 'lastMaintenanceDate', 32) &&
+        isOptionalBoundedString(data, 'nextScheduledVisit', 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGraveDocument(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'docType',
+          'fileName',
+          'mimeType',
+          'fileSizeBytes',
+          'storagePath',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'graveDocId',
+          'docType',
+          'fileName',
+          'mimeType',
+          'fileSizeBytes',
+          'storagePath',
+          'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isOptionalBoundedString(data, 'graveDocId', 128) &&
+        data.docType in ['grave_certificate', 'burial_record', 'cemetery_receipt', 'supporting_document'] &&
+        isBoundedString(data.fileName, 1, 180) &&
+        data.mimeType in ['application/pdf', 'image/jpeg', 'image/png'] &&
+        data.fileSizeBytes is number &&
+        data.fileSizeBytes > 0 &&
+        data.fileSizeBytes <= 5242880 &&
+        isBoundedString(data.storagePath, 10, 300) &&
+        data.storagePath.matches('^private/graves/[a-zA-Z0-9_\\-]+/[a-zA-Z0-9._\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'bookingRef',
+          'ownerId',
+          'graveDocId',
+          'graveCode',
+          'deceasedName',
+          'cemeteryName',
+          'city',
+          'sessionId',
+          'sessionDate',
+          'timeSlot',
+          'serviceIds',
+          'serviceNames',
+          'totalPkr',
+          'status',
+          'paymentStatus',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingRef',
+          'ownerId',
+          'graveDocId',
+          'graveCode',
+          'deceasedName',
+          'cemeteryName',
+          'city',
+          'sessionId',
+          'sessionDate',
+          'timeSlot',
+          'slotId',
+          'serviceIds',
+          'serviceNames',
+          'serviceSnapshots',
+          'subtotalPkr',
+          'additionalChargesPkr',
+          'additionalChargesLabel',
+          'taxPkr',
+          'discountPkr',
+          'discountCode',
+          'totalPkr',
+          'currency',
+          'specialInstructions',
+          'status',
+          'paymentStatus',
+          'invoiceNumber',
+          'transactionRef',
+          'paymentMethodLabel',
+          'assignedCaretakerId',
+          'assignedCaretakerName',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.bookingRef, 6, 32) &&
+        data.bookingRef.matches('^BK-KHI-[0-9]{4}-[0-9]{4}$') &&
+        isValidId(data.ownerId) &&
+        isValidId(data.graveDocId) &&
+        isBoundedString(data.graveCode, 6, 32) &&
+        isBoundedString(data.deceasedName, 2, 120) &&
+        isBoundedString(data.cemeteryName, 2, 140) &&
+        isBoundedString(data.city, 2, 60) &&
+        isBoundedString(data.sessionId, 2, 64) &&
+        isBoundedString(data.sessionDate, 4, 48) &&
+        isBoundedString(data.timeSlot, 4, 48) &&
+        isOptionalBoundedString(data, 'slotId', 64) &&
+        // Pillar 5: Total Array Guarding
+        data.serviceIds is list &&
+        data.serviceIds.size() >= 1 &&
+        data.serviceIds.size() <= 7 &&
+        data.serviceIds[0] is string &&
+        data.serviceIds[0].size() <= 64 &&
+        data.serviceNames is list &&
+        data.serviceNames.size() >= 1 &&
+        data.serviceNames.size() <= 7 &&
+        data.serviceNames[0] is string &&
+        data.serviceNames[0].size() <= 120 &&
+        (!('serviceSnapshots' in data) || (
+          data.serviceSnapshots is list &&
+          data.serviceSnapshots.size() >= 1 &&
+          data.serviceSnapshots.size() <= 7 &&
+          data.serviceSnapshots[0] is map
+        )) &&
+        (!('subtotalPkr' in data) || (data.subtotalPkr is number && data.subtotalPkr >= 0 && data.subtotalPkr <= 500000)) &&
+        (!('additionalChargesPkr' in data) || (data.additionalChargesPkr is number && data.additionalChargesPkr >= 0 && data.additionalChargesPkr <= 250000)) &&
+        isOptionalBoundedString(data, 'additionalChargesLabel', 140) &&
+        (!('taxPkr' in data) || (data.taxPkr is number && data.taxPkr >= 0 && data.taxPkr <= 150000)) &&
+        (!('discountPkr' in data) || (data.discountPkr is number && data.discountPkr >= 0 && data.discountPkr <= 250000)) &&
+        isOptionalBoundedString(data, 'discountCode', 32) &&
+        data.totalPkr is number &&
+        data.totalPkr >= 100 &&
+        data.totalPkr <= 500000 &&
+        isOptionalBoundedString(data, 'specialInstructions', 500) &&
+        data.status in [
+          'booking_confirmed',
+          'caretaker_assigned',
+          'reminder_sent',
+          'visit_started',
+          'service_in_progress',
+          'service_completed',
+          'photos_uploaded',
+          'cancelled'
+        ] &&
+        data.paymentStatus in [
+          'pending',
+          'processing',
+          'successful',
+          'failed',
+          'refunded',
+          'partially_refunded',
+          'awaiting_gateway',
+          'demo_reserved',
+          'paid'
+        ] &&
+        (!('currency' in data) || data.currency in ['PKR', 'GBP', 'USD', 'AED']) &&
+        isOptionalBoundedString(data, 'invoiceNumber', 64) &&
+        isOptionalBoundedString(data, 'transactionRef', 80) &&
+        isOptionalBoundedString(data, 'paymentMethodLabel', 120) &&
+        isOptionalBoundedString(data, 'assignedCaretakerId', 128) &&
+        isOptionalBoundedString(data, 'assignedCaretakerName', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'customerId',
+          'caretakerId',
+          'caretakerName',
+          'lastMessagePreview',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerId',
+          'caretakerId',
+          'caretakerName',
+          'bookingRef',
+          'graveLabel',
+          'lastMessagePreview',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.customerId) &&
+        isValidId(data.caretakerId) &&
+        isBoundedString(data.caretakerName, 2, 120) &&
+        isOptionalBoundedString(data, 'bookingRef', 32) &&
+        isOptionalBoundedString(data, 'graveLabel', 160) &&
+        isBoundedString(data.lastMessagePreview, 1, 240) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'senderId',
+          'senderRole',
+          'senderName',
+          'text',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'conversationId',
+          'senderId',
+          'senderRole',
+          'senderName',
+          'messageType',
+          'text',
+          'attachmentPath',
+          'createdAt'
+        ]) &&
+        isOptionalBoundedString(data, 'conversationId', 128) &&
+        isValidId(data.senderId) &&
+        data.senderRole in ['customer', 'caretaker'] &&
+        isBoundedString(data.senderName, 2, 120) &&
+        (!('messageType' in data) || data.messageType in ['text', 'voice', 'image']) &&
+        isBoundedString(data.text, 1, 1000) &&
+        isOptionalBoundedString(data, 'attachmentPath', 300) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'subject',
+          'category',
+          'message',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'subject',
+          'category',
+          'bookingRef',
+          'message',
+          'status',
+          'adminReply',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.subject, 3, 140) &&
+        data.category in [
+          'verification',
+          'booking',
+          'payment',
+          'missing_media',
+          'report_problem',
+          'caretaker',
+          'general_inquiry',
+          'other'
+        ] &&
+        isOptionalBoundedString(data, 'bookingRef', 32) &&
+        isBoundedString(data.message, 10, 1200) &&
+        data.status in ['open', 'in_review', 'resolved'] &&
+        isOptionalBoundedString(data, 'adminReply', 1200) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidCustomerConsent(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'whatsappOptIn',
+          'pushOptIn',
+          'emailOptIn',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'whatsappOptIn',
+          'pushOptIn',
+          'emailOptIn',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.whatsappOptIn is bool &&
+        data.pushOptIn is bool &&
+        data.emailOptIn is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceEvidence(data) {
+      return data.keys().hasAll([
+          'bookingId',
+          'graveDocId',
+          'ownerId',
+          'caretakerId',
+          'stage',
+          'storagePath',
+          'mimeType',
+          'fileSizeBytes',
+          'uploadedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingId',
+          'graveDocId',
+          'ownerId',
+          'caretakerId',
+          'stage',
+          'storagePath',
+          'mimeType',
+          'fileSizeBytes',
+          'completionNotes',
+          'uploadedAt'
+        ]) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.graveDocId) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.caretakerId) &&
+        data.stage in ['before', 'after', 'video'] &&
+        isBoundedString(data.storagePath, 10, 300) &&
+        data.storagePath.matches('^private/service_evidence/[a-zA-Z0-9_\\-]+/[a-zA-Z0-9._\\-]+$') &&
+        data.mimeType in ['image/jpeg', 'image/png', 'video/mp4'] &&
+        data.fileSizeBytes is number &&
+        data.fileSizeBytes > 0 &&
+        data.fileSizeBytes <= 52428800 &&
+        isOptionalBoundedString(data, 'completionNotes', 600) &&
+        data.uploadedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'channel',
+          'eventType',
+          'titleEn',
+          'bodyEn',
+          'read',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'channel',
+          'eventType',
+          'sessionId',
+          'templateName',
+          'titleEn',
+          'titleUr',
+          'bodyEn',
+          'bodyUr',
+          'deliveryStatus',
+          'failureReason',
+          'read',
+          'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.channel in ['push', 'whatsapp', 'in_app'] &&
+        isBoundedString(data.eventType, 2, 64) &&
+        isOptionalBoundedString(data, 'sessionId', 128) &&
+        isOptionalBoundedString(data, 'templateName', 96) &&
+        isBoundedString(data.titleEn, 2, 140) &&
+        isOptionalBoundedString(data, 'titleUr', 160) &&
+        isBoundedString(data.bodyEn, 2, 500) &&
+        isOptionalBoundedString(data, 'bodyUr', 500) &&
+        (!('deliveryStatus' in data) || data.deliveryStatus in ['delivered', 'queued', 'read', 'failed', 'skipped_opted_out']) &&
+        isOptionalBoundedString(data, 'failureReason', 240) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExpenseHead(data) {
+      return data.keys().hasAll(['code', 'name', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'name', 'description', 'active', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.code, 2, 24) &&
+        isBoundedString(data.name, 2, 120) &&
+        isOptionalBoundedString(data, 'description', 300) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'bookingId',
+          'transactionRef',
+          'amountPkr',
+          'currency',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'paymentCode',
+          'ownerId',
+          'bookingId',
+          'bookingRef',
+          'graveId',
+          'graveCode',
+          'customerName',
+          'transactionRef',
+          'invoiceNumber',
+          'amountPkr',
+          'currency',
+          'method',
+          'gatewayProvider',
+          'gatewayVerified',
+          'status',
+          'refundAmountPkr',
+          'refundRef',
+          'refundReason',
+          'refundedAt',
+          'refundHistory',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isOptionalBoundedString(data, 'paymentCode', 40) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.bookingId) &&
+        isOptionalBoundedString(data, 'bookingRef', 48) &&
+        isOptionalBoundedString(data, 'graveId', 128) &&
+        isOptionalBoundedString(data, 'graveCode', 40) &&
+        isOptionalBoundedString(data, 'customerName', 120) &&
+        isBoundedString(data.transactionRef, 4, 80) &&
+        isOptionalBoundedString(data, 'invoiceNumber', 64) &&
+        data.amountPkr is number &&
+        data.amountPkr > 0 &&
+        data.amountPkr <= 10000000 &&
+        data.currency in ['PKR', 'GBP', 'USD', 'AED'] &&
+        isOptionalBoundedString(data, 'method', 64) &&
+        isOptionalBoundedString(data, 'gatewayProvider', 64) &&
+        (!('gatewayVerified' in data) || data.gatewayVerified is bool) &&
+        data.status in ['pending', 'processing', 'successful', 'failed', 'refunded', 'partially_refunded'] &&
+        (!('refundAmountPkr' in data) || (data.refundAmountPkr is number && data.refundAmountPkr >= 0 && data.refundAmountPkr <= data.amountPkr)) &&
+        isOptionalBoundedString(data, 'refundRef', 64) &&
+        isOptionalBoundedString(data, 'refundReason', 400) &&
+        (!('refundedAt' in data) || data.refundedAt is timestamp || data.refundedAt is string) &&
+        (!('refundHistory' in data) || (data.refundHistory is list && data.refundHistory.size() <= 20)) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidExpenseRecord(data) {
+      return data.keys().hasAll([
+          'expenseHeadId',
+          'expenseHeadName',
+          'title',
+          'amountPkr',
+          'expenseDate',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'expenseCode',
+          'expenseHeadId',
+          'expenseHeadName',
+          'title',
+          'amountPkr',
+          'expenseDate',
+          'paymentMethod',
+          'paidTo',
+          'referenceNumber',
+          'description',
+          'referenceNote',
+          'receiptFileName',
+          'receiptMimeType',
+          'receiptDataUrl',
+          'createdBy',
+          'addedByEmail',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isOptionalBoundedString(data, 'expenseCode', 40) &&
+        isValidId(data.expenseHeadId) &&
+        isBoundedString(data.expenseHeadName, 2, 120) &&
+        isBoundedString(data.title, 2, 160) &&
+        data.amountPkr is number &&
+        data.amountPkr > 0 &&
+        data.amountPkr <= 10000000 &&
+        isBoundedString(data.expenseDate, 4, 20) &&
+        isOptionalBoundedString(data, 'paymentMethod', 48) &&
+        isOptionalBoundedString(data, 'paidTo', 140) &&
+        isOptionalBoundedString(data, 'referenceNumber', 80) &&
+        isOptionalBoundedString(data, 'description', 600) &&
+        isOptionalBoundedString(data, 'referenceNote', 400) &&
+        isOptionalBoundedString(data, 'receiptFileName', 180) &&
+        (!('receiptMimeType' in data) || data.receiptMimeType == '' || data.receiptMimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']) &&
+        (!('receiptDataUrl' in data) || data.receiptDataUrl == '' || (data.receiptDataUrl is string && data.receiptDataUrl.size() <= 420000 && data.receiptDataUrl.matches('^data:(image/(jpeg|png|webp)|application/pdf);base64,[A-Za-z0-9+/=]+$'))) &&
+        isValidId(data.createdBy) &&
+        isOptionalBoundedString(data, 'addedByEmail', 180) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['titleEn', 'bodyEn', 'audience', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['titleEn', 'titleUr', 'bodyEn', 'bodyUr', 'audience', 'active', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.titleEn, 2, 140) &&
+        isOptionalBoundedString(data, 'titleUr', 160) &&
+        isBoundedString(data.bodyEn, 4, 600) &&
+        isOptionalBoundedString(data, 'bodyUr', 600) &&
+        data.audience in ['all_customers', 'verified_users', 'pending_users'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminSettings(data) {
+      return data.keys().hasAll(['businessName', 'defaultCurrency', 'taxRatePercent', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'businessName',
+          'defaultCurrency',
+          'taxRatePercent',
+          'supportEmail',
+          'supportWhatsapp',
+          'autoApproveAccounts',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.businessName, 2, 120) &&
+        data.defaultCurrency in ['PKR', 'GBP', 'USD', 'AED'] &&
+        data.taxRatePercent is number &&
+        data.taxRatePercent >= 0 &&
+        data.taxRatePercent <= 30 &&
+        isOptionalBoundedString(data, 'supportEmail', 180) &&
+        isOptionalBoundedString(data, 'supportWhatsapp', 32) &&
+        (!('autoApproveAccounts' in data) || data.autoApproveAccounts is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorId', 'action', 'resourcePath', 'createdAt']) &&
+        data.keys().hasOnly(['actorId', 'actorEmail', 'action', 'resourcePath', 'details', 'createdAt']) &&
+        isValidId(data.actorId) &&
+        isOptionalBoundedString(data, 'actorEmail', 180) &&
+        isBoundedString(data.action, 2, 120) &&
+        isBoundedString(data.resourcePath, 2, 240) &&
+        isOptionalBoundedString(data, 'details', 400) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotificationDelivery(data) {
+      return data.keys().hasAll([
+          'idempotencyKey',
+          'ownerId',
+          'channel',
+          'eventType',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'idempotencyKey',
+          'ownerId',
+          'sessionId',
+          'channel',
+          'eventType',
+          'status',
+          'failureReason',
+          'createdAt'
+        ]) &&
+        isBoundedString(data.idempotencyKey, 4, 160) &&
+        isValidId(data.ownerId) &&
+        isOptionalBoundedString(data, 'sessionId', 128) &&
+        data.channel in ['push', 'whatsapp', 'in_app'] &&
+        isBoundedString(data.eventType, 2, 64) &&
+        data.status in ['delivered', 'queued', 'failed', 'skipped_opted_out', 'duplicate_prevented'] &&
+        isOptionalBoundedString(data, 'failureReason', 240) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInvoiceRecord(data) {
+      return data.keys().hasAll([
+          'invoiceNumber',
+          'bookingId',
+          'bookingRef',
+          'ownerId',
+          'totalPkr',
+          'currency',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceNumber',
+          'bookingId',
+          'bookingRef',
+          'ownerId',
+          'graveCode',
+          'deceasedName',
+          'cemeteryName',
+          'serviceSnapshots',
+          'subtotalPkr',
+          'additionalChargesPkr',
+          'taxPkr',
+          'discountPkr',
+          'totalPkr',
+          'currency',
+          'transactionRef',
+          'paymentStatus',
+          'createdAt'
+        ]) &&
+        isBoundedString(data.invoiceNumber, 4, 64) &&
+        isValidId(data.bookingId) &&
+        isBoundedString(data.bookingRef, 6, 48) &&
+        isValidId(data.ownerId) &&
+        isOptionalBoundedString(data, 'graveCode', 40) &&
+        isOptionalBoundedString(data, 'deceasedName', 120) &&
+        isOptionalBoundedString(data, 'cemeteryName', 140) &&
+        (!('serviceSnapshots' in data) || (data.serviceSnapshots is list && data.serviceSnapshots.size() <= 10)) &&
+        (!('subtotalPkr' in data) || (data.subtotalPkr is number && data.subtotalPkr >= 0 && data.subtotalPkr <= 500000)) &&
+        (!('additionalChargesPkr' in data) || (data.additionalChargesPkr is number && data.additionalChargesPkr >= 0 && data.additionalChargesPkr <= 250000)) &&
+        (!('taxPkr' in data) || (data.taxPkr is number && data.taxPkr >= 0 && data.taxPkr <= 150000)) &&
+        (!('discountPkr' in data) || (data.discountPkr is number && data.discountPkr >= 0 && data.discountPkr <= 250000)) &&
+        data.totalPkr is number &&
+        data.totalPkr > 0 &&
+        data.totalPkr <= 1000000 &&
+        data.currency in ['PKR', 'GBP', 'USD', 'AED'] &&
+        isOptionalBoundedString(data, 'transactionRef', 80) &&
+        isOptionalBoundedString(data, 'paymentStatus', 32) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPublicSiteConfig(data) {
+      return data.keys().hasAll([
+          'heroHeadline',
+          'heroDescription',
+          'aboutHeading',
+          'aboutDescription',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'heroHeadline',
+          'heroDescription',
+          'heroImageUrl',
+          'heroPrimaryCtaText',
+          'heroPrimaryCtaLink',
+          'heroSecondaryCtaText',
+          'heroSecondaryCtaLink',
+          'aboutHeading',
+          'aboutDescription',
+          'aboutImageUrl',
+          'contactEmail',
+          'contactWhatsapp',
+          'contactAddress',
+          'footerDescription',
+          'socialFacebook',
+          'socialInstagram',
+          'socialYoutube',
+          'socialLinkedin',
+          'privacyPolicyUrl',
+          'termsUrl',
+          'providerAgreementUrl',
+          'cancellationPolicyUrl',
+          'seoPageTitle',
+          'seoMetaDescription',
+          'seoCanonicalUrl',
+          'seoOgTitle',
+          'seoOgDescription',
+          'seoOgImageUrl',
+          'seoFaviconUrl',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.heroHeadline, 4, 180) &&
+        isBoundedString(data.heroDescription, 10, 600) &&
+        isOptionalBoundedString(data, 'heroImageUrl', 420000) &&
+        isOptionalBoundedString(data, 'heroPrimaryCtaText', 60) &&
+        isOptionalBoundedString(data, 'heroPrimaryCtaLink', 240) &&
+        isOptionalBoundedString(data, 'heroSecondaryCtaText', 60) &&
+        isOptionalBoundedString(data, 'heroSecondaryCtaLink', 240) &&
+        isBoundedString(data.aboutHeading, 2, 160) &&
+        isBoundedString(data.aboutDescription, 10, 1600) &&
+        isOptionalBoundedString(data, 'aboutImageUrl', 420000) &&
+        isOptionalBoundedString(data, 'contactEmail', 180) &&
+        isOptionalBoundedString(data, 'contactWhatsapp', 36) &&
+        isOptionalBoundedString(data, 'contactAddress', 240) &&
+        isOptionalBoundedString(data, 'footerDescription', 400) &&
+        isOptionalBoundedString(data, 'socialFacebook', 240) &&
+        isOptionalBoundedString(data, 'socialInstagram', 240) &&
+        isOptionalBoundedString(data, 'socialYoutube', 240) &&
+        isOptionalBoundedString(data, 'socialLinkedin', 240) &&
+        isOptionalBoundedString(data, 'privacyPolicyUrl', 240) &&
+        isOptionalBoundedString(data, 'termsUrl', 240) &&
+        isOptionalBoundedString(data, 'providerAgreementUrl', 240) &&
+        isOptionalBoundedString(data, 'cancellationPolicyUrl', 240) &&
+        isOptionalBoundedString(data, 'seoPageTitle', 120) &&
+        isOptionalBoundedString(data, 'seoMetaDescription', 240) &&
+        isOptionalBoundedString(data, 'seoCanonicalUrl', 240) &&
+        isOptionalBoundedString(data, 'seoOgTitle', 120) &&
+        isOptionalBoundedString(data, 'seoOgDescription', 240) &&
+        isOptionalBoundedString(data, 'seoOgImageUrl', 420000) &&
+        isOptionalBoundedString(data, 'seoFaviconUrl', 240) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicWorkProgress(data) {
+      return data.keys().hasAll([
+          'title',
+          'stage',
+          'mediaType',
+          'mediaUrl',
+          'serviceName',
+          'city',
+          'cemeteryName',
+          'completionDate',
+          'approvedForPublic',
+          'published',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'stage',
+          'mediaType',
+          'mediaUrl',
+          'thumbnailUrl',
+          'caption',
+          'serviceId',
+          'serviceName',
+          'city',
+          'cemeteryName',
+          'completionDate',
+          'approvedForPublic',
+          'published',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.title, 2, 140) &&
+        data.stage in ['before', 'during', 'after'] &&
+        data.mediaType in ['image', 'video'] &&
+        isBoundedString(data.mediaUrl, 4, 420000) &&
+        isOptionalBoundedString(data, 'thumbnailUrl', 420000) &&
+        isOptionalBoundedString(data, 'caption', 400) &&
+        isOptionalBoundedString(data, 'serviceId', 64) &&
+        isBoundedString(data.serviceName, 2, 120) &&
+        isBoundedString(data.city, 2, 64) &&
+        isBoundedString(data.cemeteryName, 2, 140) &&
+        isBoundedString(data.completionDate, 4, 32) &&
+        data.approvedForPublic is bool &&
+        data.published is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicReview(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'rating',
+          'reviewText',
+          'serviceCategory',
+          'reviewDate',
+          'approvedForPublic',
+          'published',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'displayName',
+          'rating',
+          'reviewText',
+          'serviceCategory',
+          'reviewDate',
+          'approvedForPublic',
+          'published',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.displayName, 2, 80) &&
+        data.rating is number &&
+        data.rating >= 1 &&
+        data.rating <= 5 &&
+        isBoundedString(data.reviewText, 10, 800) &&
+        isBoundedString(data.serviceCategory, 2, 100) &&
+        isBoundedString(data.reviewDate, 4, 32) &&
+        data.approvedForPublic is bool &&
+        data.published is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdditionalCharge(data) {
+      return data.keys().hasAll([
+          'code',
+          'nameEn',
+          'suggestedChargeLabel',
+          'pricingMode',
+          'amountPkr',
+          'active',
+          'displayOrder',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code',
+          'nameEn',
+          'nameUr',
+          'suggestedChargeLabel',
+          'pricingMode',
+          'amountPkr',
+          'unitLabel',
+          'notesEn',
+          'active',
+          'displayOrder',
+          'updatedAt'
+        ]) &&
+        isBoundedString(data.code, 2, 32) &&
+        isBoundedString(data.nameEn, 2, 140) &&
+        isOptionalBoundedString(data, 'nameUr', 160) &&
+        isBoundedString(data.suggestedChargeLabel, 2, 120) &&
+        data.pricingMode in ['range_pkr', 'fixed_pkr', 'distance_based', 'actual_cost_with_approval', 'quotation_before_work'] &&
+        data.amountPkr is number &&
+        data.amountPkr >= 0 &&
+        data.amountPkr <= 500000 &&
+        isOptionalBoundedString(data, 'unitLabel', 64) &&
+        isOptionalBoundedString(data, 'notesEn', 320) &&
+        data.active is bool &&
+        data.displayOrder is number &&
+        data.displayOrder >= 1 &&
+        data.displayOrder <= 500 &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Admins lookup collections (read-only by self; never writable by users)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /admin_users/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Active Customer Profiles (/users) + Canonical Customer Registration Table (/customers)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'customer' &&
+        (!('accountStatus' in incoming()) || incoming().accountStatus == 'pending') &&
+        incoming().emailVerified == true &&
+        incoming().mobileVerified == ('phone_number' in request.auth.token && request.auth.token.phone_number != null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().emailVerified == existing().emailVerified &&
+            incoming().mobileVerified == existing().mobileVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'countryCode',
+              'mobileNumber',
+              'whatsappNumber',
+              'countryOfResidence',
+              'preferredLanguage',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().emailVerified == existing().emailVerified &&
+            incoming().mobileVerified == true &&
+            'phone_number' in request.auth.token &&
+            request.auth.token.phone_number != null &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mobileVerified',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && (isOwner(customerId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isOwner(customerId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'customer' &&
+        (!('accountStatus' in incoming()) || incoming().accountStatus == 'pending') &&
+        incoming().emailVerified == true &&
+        incoming().mobileVerified == ('phone_number' in request.auth.token && request.auth.token.phone_number != null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(customerId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().emailVerified == existing().emailVerified &&
+            incoming().mobileVerified == existing().mobileVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'countryCode',
+              'mobileNumber',
+              'whatsappNumber',
+              'countryOfResidence',
+              'preferredLanguage',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(customerId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().emailVerified == existing().emailVerified &&
+            incoming().mobileVerified == true &&
+            'phone_number' in request.auth.token &&
+            request.auth.token.phone_number != null &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mobileVerified',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    // Admin-Managed Reference Catalogs (Read-only for signed-in users where active; write strictly Admin)
+    match /cemeteries/{cemeteryId} {
+      allow get: if isSignedIn() && isValidId(cemeteryId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create, update, delete: if isAdmin() && isValidId(cemeteryId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (
+        (
+          (!('publishStatus' in existing()) || existing().publishStatus == 'published') &&
+          existing().availabilityStatus in ['available', 'seasonal']
+        ) || isAdmin()
+      );
+      allow list: if (
+        (!('publishStatus' in existing()) || existing().publishStatus == 'published') &&
+        existing().availabilityStatus in ['available', 'seasonal']
+      ) || isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /additional_charges/{chargeId} {
+      allow get: if isValidId(chargeId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(chargeId) &&
+        isValidAdditionalCharge(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(chargeId);
+    }
+
+    match /visiting_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (
+        (
+          (!('publishStatus' in existing()) || existing().publishStatus == 'published') &&
+          existing().status in ['open', 'full']
+        ) || isAdmin()
+      );
+      allow list: if (
+        (!('publishStatus' in existing()) || existing().publishStatus == 'published') &&
+        existing().status in ['open', 'full']
+      ) || isAdmin();
+      allow create, delete: if isAdmin() && isValidId(sessionId);
+      allow update: if isValidId(sessionId) && (
+        isAdmin() ||
+        (
+          // Strictly bounded atomic slot reservation / release by verified customer
+          isVerifiedUser() &&
+          (!('publishStatus' in existing()) || existing().publishStatus == 'published') &&
+          existing().status in ['open', 'full'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'slotsRemaining',
+            'status',
+            'timeSlots',
+            'updatedAt'
+          ]) &&
+          incoming().slotsRemaining is number &&
+          incoming().slotsRemaining >= 0 &&
+          incoming().slotsRemaining <= existing().totalCapacity &&
+          (
+            incoming().slotsRemaining == existing().slotsRemaining - 1 ||
+            incoming().slotsRemaining == existing().slotsRemaining + 1
+          ) &&
+          incoming().status in ['open', 'full'] &&
+          incoming().updatedAt == request.time
+        )
+      );
+    }
+
+    match /time_slots/{slotId} {
+      allow get: if isSignedIn() && isValidId(slotId) && (existing().status in ['open', 'full'] || isAdmin());
+      allow list: if isSignedIn() && (existing().status in ['open', 'full'] || isAdmin());
+      allow create, delete: if isAdmin() && isValidId(slotId);
+      allow update: if isValidId(slotId) && (
+        isAdmin() ||
+        (
+          isVerifiedUser() &&
+          existing().status in ['open', 'full'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['bookedCount', 'status', 'updatedAt']) &&
+          incoming().bookedCount is number &&
+          incoming().bookedCount >= 0 &&
+          incoming().bookedCount <= existing().capacity &&
+          (
+            incoming().bookedCount == existing().bookedCount + 1 ||
+            incoming().bookedCount == existing().bookedCount - 1
+          ) &&
+          incoming().status in ['open', 'full'] &&
+          incoming().updatedAt == request.time
+        )
+      );
+    }
+
+    match /caretakers/{caretakerId} {
+      allow get: if isSignedIn() && isValidId(caretakerId) && (existing().active == true || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(caretakerId);
+    }
+
+    // Registered Graves (Strictly Scoped to Owning Customer)
+    match /graves/{graveId} {
+      allow get: if isValidId(graveId) && (
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(graveId) &&
+        isValidGrave(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().verificationStatus == 'pending_verification' &&
+        incoming().declarationAccepted == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(graveId) &&
+        isValidGrave(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().graveCode == existing().graveCode &&
+        incoming().registrationRef == existing().registrationRef &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().verificationStatus in ['pending_verification', 'additional_documents_required'] &&
+            incoming().verificationStatus == existing().verificationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'additionalInfo',
+              'nearbyLandmark',
+              'gpsCoordinates',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(graveId);
+
+      // Pillar 1: Master Gate on Private Grave Certificates Subcollection
+      match /documents/{docId} {
+        function ownsParentGrave() {
+          return exists(/databases/$(database)/documents/graves/$(graveId)) &&
+            get(/databases/$(database)/documents/graves/$(graveId)).data.ownerId == request.auth.uid;
+        }
+
+        allow get: if isSignedIn() && isValidId(graveId) && isValidId(docId) && (
+          (ownsParentGrave() && existing().ownerId == request.auth.uid) || isAdmin()
+        );
+        allow list: if isSignedIn() && isValidId(graveId) && (
+          (ownsParentGrave() && existing().ownerId == request.auth.uid) || isAdmin()
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(graveId) &&
+          isValidId(docId) &&
+          isValidGraveDocument(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          ownsParentGrave();
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(graveId) && isValidId(docId);
+      }
+    }
+
+    // Top-level Grave Certificates Collection (Strictly Owner/Admin)
+    match /grave_certificates/{certId} {
+      allow get: if isSignedIn() && isValidId(certId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(certId) &&
+        isValidGraveDocument(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        'graveDocId' in incoming() &&
+        exists(/databases/$(database)/documents/graves/$(incoming().graveDocId)) &&
+        get(/databases/$(database)/documents/graves/$(incoming().graveDocId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(certId);
+    }
+
+    // Maintenance Bookings (Verified-Grave Enforcement + Terminal State Lock)
+    match /bookings/{bookingId} {
+      function graveIsVerifiedAndOwned(gId) {
+        let gPath = /databases/$(database)/documents/graves/$(gId);
+        return exists(gPath) &&
+          get(gPath).data.ownerId == request.auth.uid &&
+          get(gPath).data.verificationStatus == 'verified';
+      }
+
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        existing().ownerId == request.auth.uid ||
+        existing().assignedCaretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().assignedCaretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'booking_confirmed' &&
+        incoming().paymentStatus in ['pending', 'awaiting_gateway', 'demo_reserved', 'successful'] &&
+        (
+          incoming().paymentStatus != 'successful' ||
+          ('transactionRef' in incoming() && incoming().transactionRef is string && incoming().transactionRef.matches('^TXN-[A-Z0-9\\-]{6,40}$'))
+        ) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        graveIsVerifiedAndOwned(incoming().graveDocId);
+      allow update: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().graveDocId == existing().graveDocId &&
+        incoming().bookingRef == existing().bookingRef &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            !(existing().status in ['photos_uploaded', 'cancelled']) && (
+              // Action 1: Customer updates special instructions, reschedules, or cancels before visit starts
+              (
+                existing().ownerId == request.auth.uid &&
+                existing().status in ['booking_confirmed', 'caretaker_assigned', 'reminder_sent'] &&
+                incoming().paymentStatus == existing().paymentStatus &&
+                incoming().status in [existing().status, 'cancelled'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'specialInstructions',
+                  'sessionId',
+                  'sessionDate',
+                  'timeSlot',
+                  'status',
+                  'updatedAt'
+                ])
+              ) ||
+              // Action 2: Assigned Caretaker advances visit progress status
+              (
+                existing().assignedCaretakerId == request.auth.uid &&
+                incoming().paymentStatus == existing().paymentStatus &&
+                incoming().status in [
+                  'visit_started',
+                  'service_in_progress',
+                  'service_completed',
+                  'photos_uploaded'
+                ] &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status',
+                  'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    // Normalized Booking Services (Owner/Caretaker read; Admin/server write)
+    match /booking_services/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Caretaker Assignments (Owner & Assigned Caretaker read; Admin write)
+    match /caretaker_assignments/{assignmentId} {
+      allow get: if isSignedIn() && isValidId(assignmentId) && (
+        existing().ownerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    // Payments & Invoices (Strictly Gateway-Verified — Admins cannot manually mark unverified payments successful)
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) &&
+        isValidPaymentRecord(incoming()) &&
+        incoming().createdAt == request.time && (
+          // Verified customer checkout receipt backed by server-verified transactionRef & owned booking
+          (
+            isVerifiedUser() &&
+            incoming().ownerId == request.auth.uid &&
+            incoming().status in ['successful', 'pending', 'failed'] &&
+            incoming().transactionRef.matches('^TXN-[A-Z0-9\\-]{6,40}$') &&
+            exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == request.auth.uid
+          ) ||
+          // Admins may only create pending/failed placeholders — never manually mark unverified payments successful
+          (
+            isAdmin() &&
+            incoming().status in ['pending', 'failed'] &&
+            (!('gatewayVerified' in incoming()) || incoming().gatewayVerified == false)
+          )
+        );
+      allow update: if isAdmin() &&
+        isValidId(paymentId) &&
+        isValidPaymentRecord(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().transactionRef == existing().transactionRef &&
+        incoming().amountPkr == existing().amountPkr &&
+        incoming().currency == existing().currency &&
+        incoming().createdAt == existing().createdAt &&
+        // Security Rule: Never allow manually marking an unverified transaction as successful
+        (incoming().status != 'successful' || (existing().status == 'successful' && ('gatewayVerified' in existing()) && existing().gatewayVerified == true)) &&
+        // Security Rule: Refunds require an authorized gateway refund reference and reason
+        (!(incoming().status in ['refunded', 'partially_refunded']) || (
+          existing().status in ['successful', 'partially_refunded'] &&
+          'refundRef' in incoming() &&
+          incoming().refundRef is string &&
+          incoming().refundRef.matches('^GW-RFD-[A-Z0-9]{6,20}$') &&
+          'refundReason' in incoming() &&
+          incoming().refundReason is string &&
+          incoming().refundReason.size() >= 5 &&
+          'refundAmountPkr' in incoming() &&
+          incoming().refundAmountPkr is number &&
+          incoming().refundAmountPkr > 0 &&
+          incoming().refundAmountPkr <= existing().amountPkr
+        ));
+      allow delete: if false; // Financial retention lock
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(invoiceId) &&
+        isValidInvoiceRecord(incoming()) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            incoming().ownerId == request.auth.uid &&
+            exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == request.auth.uid
+          )
+        );
+      allow update, delete: if false; // Legal financial invoice immutability
+    }
+
+    // Private Service Evidence (Customer owner + Assigned Caretaker only)
+    match /service_evidence/{evidenceId} {
+      allow get: if isSignedIn() && isValidId(evidenceId) && (
+        existing().ownerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(evidenceId) &&
+        isValidServiceEvidence(incoming()) &&
+        incoming().uploadedAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().caretakerId == request.auth.uid &&
+            exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.assignedCaretakerId == request.auth.uid &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == incoming().ownerId &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.graveDocId == incoming().graveDocId
+          )
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(evidenceId);
+    }
+
+    // Active Customer-Caretaker Conversations (/conversations)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        existing().customerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().caretakerId == existing().caretakerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            (existing().customerId == request.auth.uid || existing().caretakerId == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessagePreview',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        function isParticipant() {
+          let convPath = /databases/$(database)/documents/conversations/$(conversationId);
+          return exists(convPath) && (
+            get(convPath).data.customerId == request.auth.uid ||
+            get(convPath).data.caretakerId == request.auth.uid
+          );
+        }
+
+        function matchesParticipantRole(role) {
+          let convPath = /databases/$(database)/documents/conversations/$(conversationId);
+          return exists(convPath) && (
+            (role == 'customer' && get(convPath).data.customerId == request.auth.uid) ||
+            (role == 'caretaker' && get(convPath).data.caretakerId == request.auth.uid)
+          );
+        }
+
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && (
+          isParticipant() || isAdmin()
+        );
+        allow list: if isSignedIn() && isValidId(conversationId) && (
+          isParticipant() || isAdmin()
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          matchesParticipantRole(incoming().senderRole);
+        allow update, delete: if false;
+      }
+    }
+
+    // Canonical Chat Collections (/chat_conversations & /chat_messages)
+    match /chat_conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        existing().customerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().caretakerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().caretakerId == existing().caretakerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            (existing().customerId == request.auth.uid || existing().caretakerId == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(conversationId);
+    }
+
+    match /chat_messages/{messageId} {
+      function isCanonicalParticipant(convId) {
+        let convPath = /databases/$(database)/documents/chat_conversations/$(convId);
+        return exists(convPath) && (
+          get(convPath).data.customerId == request.auth.uid ||
+          get(convPath).data.caretakerId == request.auth.uid
+        );
+      }
+
+      allow get: if isSignedIn() && isValidId(messageId) && (
+        isCanonicalParticipant(existing().conversationId) || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().senderId == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(messageId) &&
+        isValidChatMessage(incoming()) &&
+        'conversationId' in incoming() &&
+        incoming().senderId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isCanonicalParticipant(incoming().conversationId);
+      allow update, delete: if false;
+    }
+
+    // Notifications History (Owner can read & mark read; only server/admin creates)
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // Idempotent Notification Delivery Log (Admin-only audit & deduplication)
+    match /notification_deliveries/{deliveryId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(deliveryId) &&
+        isValidNotificationDelivery(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Customer Consents (WhatsApp & Push opt-in/opt-out strictly owned by customer)
+    match /customer_consents/{customerId} {
+      allow get: if isValidId(customerId) && (isOwner(customerId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isOwner(customerId) &&
+        isValidCustomerConsent(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomerConsent(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(customerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'whatsappOptIn',
+              'pushOptIn',
+              'emailOptIn',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    // Immutable Audit Logs (Admin Read & Append-Only Create; Never Editable/Deletable)
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Operational Finance: Expense Heads & Expenses (Strictly Admin Only)
+    match /expense_heads/{headId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(headId) &&
+        isValidExpenseHead(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(headId) &&
+        isValidExpenseHead(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(headId);
+    }
+
+    match /expenses/{expenseId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(expenseId) &&
+        isValidExpenseRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(expenseId) &&
+        isValidExpenseRecord(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(expenseId);
+    }
+
+    // Announcements (Admin-published; signed-in customers read active announcements)
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // Platform Settings (Strictly Admin Only)
+    match /admin_settings/{settingId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidAdminSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Customer Support Tickets (Active + Canonical Collections)
+    match /supportTickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // Public Landing Page Content (Strictly Admin-Managed; Public Read ONLY for Approved/Published Content)
+    match /public_site_config/{configId} {
+      allow get: if isValidId(configId) && (configId == 'main' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidPublicSiteConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /public_work_progress/{itemId} {
+      allow get: if isValidId(itemId) && (
+        (existing().approvedForPublic == true && existing().published == true) || isAdmin()
+      );
+      allow list: if (existing().approvedForPublic == true && existing().published == true) || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidPublicWorkProgress(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidPublicWorkProgress(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /public_reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        (existing().approvedForPublic == true && existing().published == true) || isAdmin()
+      );
+      allow list: if (existing().approvedForPublic == true && existing().published == true) || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(reviewId) &&
+        isValidPublicReview(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(reviewId) &&
+        isValidPublicReview(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+  }
+}

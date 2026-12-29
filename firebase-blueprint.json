@@ -1,0 +1,691 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Customer Profile",
+      "description": "Private customer account profile isolated per Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "countryCode": { "type": "string", "maxLength": 8, "pattern": "^\\+[0-9]{1,5}$" },
+        "mobileNumber": { "type": "string", "maxLength": 24 },
+        "whatsappNumber": { "type": "string", "maxLength": 28 },
+        "countryOfResidence": { "type": "string", "maxLength": 80 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ur"] },
+        "role": { "type": "string", "enum": ["customer", "caretaker", "admin"] },
+        "emailVerified": { "type": "boolean" },
+        "mobileVerified": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "info_requested", "suspended"] },
+        "accountStatusNote": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "preferredLanguage",
+        "role",
+        "emailVerified",
+        "mobileVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Cemetery": {
+      "title": "Cemetery Directory Entry",
+      "description": "Admin-managed cemetery catalog across Pakistan (initial launch: Karachi).",
+      "type": "object",
+      "properties": {
+        "cemeteryId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "address": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "sections": { "type": "array" },
+        "gpsLocation": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cemeteryId", "name", "city", "address", "active", "updatedAt"]
+    },
+    "GraveRecord": {
+      "title": "Registered Grave",
+      "description": "Registered grave in Pakistan owned by a customer account.",
+      "type": "object",
+      "properties": {
+        "graveCode": { "type": "string", "maxLength": 32, "pattern": "^GC-[A-Z]{3}-[0-9]{4}-[0-9]{4}$" },
+        "registrationRef": { "type": "string", "maxLength": 36, "pattern": "^REG-[0-9]{4}-[A-Z0-9]{6}$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deceasedFullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "fatherOrSpouseName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "dateOfDeath": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "relationship": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "additionalInfo": { "type": "string", "maxLength": 600 },
+        "country": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "cemeteryName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "cemeteryAddress": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "block": { "type": "string", "maxLength": 60 },
+        "section": { "type": "string", "maxLength": 60 },
+        "graveNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "rowNumber": { "type": "string", "maxLength": 40 },
+        "plotNumber": { "type": "string", "maxLength": 40 },
+        "nearbyLandmark": { "type": "string", "maxLength": 160 },
+        "gpsCoordinates": { "type": "string", "maxLength": 64 },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending_verification", "under_review", "verified", "rejected", "additional_documents_required"]
+        },
+        "reviewNote": { "type": "string", "maxLength": 500 },
+        "declarationAccepted": { "type": "boolean" },
+        "lastMaintenanceDate": { "type": "string", "maxLength": 32 },
+        "nextScheduledVisit": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "graveCode",
+        "registrationRef",
+        "ownerId",
+        "deceasedFullName",
+        "fatherOrSpouseName",
+        "dateOfDeath",
+        "relationship",
+        "country",
+        "city",
+        "cemeteryName",
+        "cemeteryAddress",
+        "graveNumber",
+        "verificationStatus",
+        "declarationAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GraveDocument": {
+      "title": "Private Grave Certificate Metadata",
+      "description": "Authenticated-only document metadata stored under private Storage paths.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "graveDocId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docType": { "type": "string", "enum": ["grave_certificate", "burial_record", "cemetery_receipt", "supporting_document"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "mimeType": { "type": "string", "enum": ["application/pdf", "image/jpeg", "image/png"] },
+        "fileSizeBytes": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "docType", "fileName", "mimeType", "fileSizeBytes", "storagePath", "createdAt"]
+    },
+    "CareServiceCatalog": {
+      "title": "Configurable Maintenance Service",
+      "description": "Admin-managed grave care services with versioning, draft/published workflow, and configurable pricing.",
+      "type": "object",
+      "properties": {
+        "serviceCode": { "type": "string", "maxLength": 32 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "cleaning",
+            "floral",
+            "visiting",
+            "identification",
+            "restoration",
+            "packages",
+            "care",
+            "media",
+            "special"
+          ]
+        },
+        "titleEn": { "type": "string", "maxLength": 120 },
+        "titleUr": { "type": "string", "maxLength": 120 },
+        "shortEn": { "type": "string", "maxLength": 240 },
+        "shortUr": { "type": "string", "maxLength": 240 },
+        "descriptionEn": { "type": "string", "maxLength": 1200 },
+        "descriptionUr": { "type": "string", "maxLength": 1200 },
+        "durationMinutes": { "type": "number" },
+        "pricePkr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PKR", "GBP", "USD", "AED"] },
+        "availabilityStatus": { "type": "string", "enum": ["available", "seasonal", "unavailable"] },
+        "publishStatus": { "type": "string", "enum": ["draft", "published"] },
+        "displayOrder": { "type": "number" },
+        "version": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 260000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceCode", "titleEn", "titleUr", "pricePkr", "currency", "availabilityStatus", "updatedAt"]
+    },
+    "VisitingSession": {
+      "title": "Cemetery Visiting Session",
+      "description": "Advance-announced visiting session created and managed in the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "sessionCode": { "type": "string", "maxLength": 36 },
+        "title": { "type": "string", "maxLength": 160 },
+        "cemeteryName": { "type": "string", "maxLength": 140 },
+        "cemeteryAddress": { "type": "string", "maxLength": 240 },
+        "city": { "type": "string", "maxLength": 60 },
+        "dateIso": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "bookingOpensAt": { "type": "string", "maxLength": 32 },
+        "bookingClosesAt": { "type": "string", "maxLength": 32 },
+        "totalCapacity": { "type": "number" },
+        "slotsRemaining": { "type": "number" },
+        "slotDurationMinutes": { "type": "number" },
+        "availableServiceIds": { "type": "array" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "instructions": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 260000 },
+        "publishStatus": { "type": "string", "enum": ["draft", "published", "closed", "cancelled"] },
+        "status": { "type": "string", "enum": ["open", "full", "closed", "cancelled"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cemeteryName", "city", "dateIso", "totalCapacity", "slotsRemaining", "status", "updatedAt"]
+    },
+    "TimeSlot": {
+      "title": "Session Time Slot",
+      "description": "Capacity-controlled slot within an announced visiting session.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "labelEn": { "type": "string", "maxLength": 48 },
+        "capacity": { "type": "number" },
+        "bookedCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "full", "closed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "labelEn", "capacity", "bookedCount", "status", "updatedAt"]
+    },
+    "BookingRecord": {
+      "title": "Maintenance Service Booking",
+      "description": "Customer maintenance booking tied to a verified grave and an announced visiting session.",
+      "type": "object",
+      "properties": {
+        "bookingRef": { "type": "string", "maxLength": 32, "pattern": "^BK-KHI-[0-9]{4}-[0-9]{4}$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "graveDocId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "graveCode": { "type": "string", "maxLength": 32 },
+        "deceasedName": { "type": "string", "maxLength": 120 },
+        "cemeteryName": { "type": "string", "maxLength": 140 },
+        "city": { "type": "string", "maxLength": 60 },
+        "sessionId": { "type": "string", "maxLength": 64 },
+        "sessionDate": { "type": "string", "maxLength": 48 },
+        "timeSlot": { "type": "string", "maxLength": 48 },
+        "serviceIds": { "type": "array" },
+        "serviceNames": { "type": "array" },
+        "serviceSnapshots": { "type": "array" },
+        "subtotalPkr": { "type": "number" },
+        "additionalChargesPkr": { "type": "number" },
+        "additionalChargesLabel": { "type": "string", "maxLength": 140 },
+        "taxPkr": { "type": "number" },
+        "discountPkr": { "type": "number" },
+        "discountCode": { "type": "string", "maxLength": 32 },
+        "totalPkr": { "type": "number" },
+        "specialInstructions": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "booking_confirmed",
+            "caretaker_assigned",
+            "reminder_sent",
+            "visit_started",
+            "service_in_progress",
+            "service_completed",
+            "photos_uploaded",
+            "cancelled"
+          ]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "processing", "successful", "failed", "refunded", "partially_refunded", "awaiting_gateway", "demo_reserved", "paid"]
+        },
+        "assignedCaretakerId": { "type": "string", "maxLength": 128 },
+        "assignedCaretakerName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingRef",
+        "ownerId",
+        "graveDocId",
+        "graveCode",
+        "deceasedName",
+        "cemeteryName",
+        "city",
+        "sessionId",
+        "sessionDate",
+        "timeSlot",
+        "serviceIds",
+        "serviceNames",
+        "totalPkr",
+        "status",
+        "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingServiceItem": {
+      "title": "Booking Service Line Item",
+      "description": "Normalized service item linked to a booking.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceId": { "type": "string", "maxLength": 64 },
+        "pricePkr": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "ownerId", "serviceId", "pricePkr", "createdAt"]
+    },
+    "Caretaker": {
+      "title": "Verified Caretaker",
+      "description": "Admin-verified local caretaker profile without private personal contact PII.",
+      "type": "object",
+      "properties": {
+        "caretakerCode": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 60 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "pending", "suspended"] },
+        "assignedCemeteries": { "type": "array" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caretakerCode", "fullName", "city", "active", "updatedAt"]
+    },
+    "CaretakerAssignment": {
+      "title": "Caretaker Assignment",
+      "description": "Maps a verified caretaker to a specific customer booking.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caretakerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["assigned", "in_progress", "completed", "reassigned"] },
+        "assignedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "ownerId", "caretakerId", "status", "assignedAt"]
+    },
+    "PaymentRecord": {
+      "title": "Verified Payment Transaction",
+      "description": "Server-verified payment status record; never stores raw card numbers and cannot be manually marked successful without gateway verification.",
+      "type": "object",
+      "properties": {
+        "paymentCode": { "type": "string", "maxLength": 40 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingRef": { "type": "string", "maxLength": 48 },
+        "graveId": { "type": "string", "maxLength": 128 },
+        "graveCode": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "invoiceNumber": { "type": "string", "maxLength": 64 },
+        "amountPkr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PKR", "GBP", "USD", "AED"] },
+        "method": { "type": "string", "maxLength": 64 },
+        "gatewayProvider": { "type": "string", "maxLength": 64 },
+        "gatewayVerified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "processing", "successful", "failed", "refunded", "partially_refunded"] },
+        "refundAmountPkr": { "type": "number" },
+        "refundRef": { "type": "string", "maxLength": 64 },
+        "refundReason": { "type": "string", "maxLength": 400 },
+        "refundedAt": { "type": "string", "format": "date-time" },
+        "refundHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "bookingId", "transactionRef", "amountPkr", "currency", "status", "createdAt"]
+    },
+    "InvoiceRecord": {
+      "title": "Retained Tax Invoice",
+      "description": "Immutable invoice record legally retained for accounting compliance.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 48 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalPkr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PKR", "GBP", "USD", "AED"] },
+        "paymentStatus": { "type": "string", "maxLength": 32 },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "ownerId", "bookingId", "totalPkr", "currency", "paymentStatus", "issuedAt"]
+    },
+    "ServiceEvidence": {
+      "title": "Private Service Media Evidence",
+      "description": "Before/after photos and completion videos scoped strictly to owning customer and assigned caretaker.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "graveDocId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caretakerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stage": { "type": "string", "enum": ["before", "after", "video"] },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "video/mp4"] },
+        "fileSizeBytes": { "type": "number" },
+        "completionNotes": { "type": "string", "maxLength": 600 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "graveDocId", "ownerId", "caretakerId", "stage", "storagePath", "mimeType", "fileSizeBytes", "uploadedAt"]
+    },
+    "Conversation": {
+      "title": "Customer-Caretaker Conversation",
+      "description": "Direct private thread between a customer and an assigned local caretaker.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caretakerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caretakerName": { "type": "string", "maxLength": 120 },
+        "bookingRef": { "type": "string", "maxLength": 32 },
+        "graveLabel": { "type": "string", "maxLength": 160 },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "caretakerId", "caretakerName", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Message inside a private customer-caretaker conversation.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["customer", "caretaker"] },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "messageType": { "type": "string", "enum": ["text", "voice", "image"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "attachmentPath": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderRole", "senderName", "text", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "Customer Notification History",
+      "description": "Push & WhatsApp notification delivery log scoped to the recipient customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["push", "whatsapp", "in_app"] },
+        "eventType": { "type": "string", "maxLength": 64 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "templateName": { "type": "string", "maxLength": 96 },
+        "titleEn": { "type": "string", "maxLength": 140 },
+        "titleUr": { "type": "string", "maxLength": 160 },
+        "bodyEn": { "type": "string", "maxLength": 500 },
+        "bodyUr": { "type": "string", "maxLength": 500 },
+        "deliveryStatus": { "type": "string", "enum": ["delivered", "queued", "read", "failed", "skipped_opted_out"] },
+        "failureReason": { "type": "string", "maxLength": 240 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "channel", "eventType", "titleEn", "bodyEn", "read", "createdAt"]
+    },
+    "CustomerConsent": {
+      "title": "Customer Privacy & WhatsApp Consent",
+      "description": "Auditable opt-in / opt-out preferences for WhatsApp Business Platform and FCM push notifications.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "whatsappOptIn": { "type": "boolean" },
+        "pushOptIn": { "type": "boolean" },
+        "emailOptIn": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "whatsappOptIn", "pushOptIn", "emailOptIn", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Immutable System Audit Log",
+      "description": "Admin-only audit trail for verification, payments, and legal retention actions.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 120 },
+        "resourcePath": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "resourcePath", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "Customer Support Ticket",
+      "description": "Categorized complaint or inquiry submitted by an authenticated customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": ["verification", "booking", "payment", "missing_media", "report_problem", "caretaker", "general_inquiry", "other"]
+        },
+        "bookingRef": { "type": "string", "maxLength": 32 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "adminReply": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "subject", "category", "message", "status", "createdAt"]
+    },
+    "ExpenseHead": {
+      "title": "Expense Category Head",
+      "description": "Admin-managed expense head for operational accounting.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "active", "createdAt", "updatedAt"]
+    },
+    "ExpenseRecord": {
+      "title": "Business Expense Entry",
+      "description": "Operational expense tracked in the Admin Dashboard with optional supporting receipt.",
+      "type": "object",
+      "properties": {
+        "expenseCode": { "type": "string", "maxLength": 40 },
+        "expenseHeadId": { "type": "string", "maxLength": 64 },
+        "expenseHeadName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "amountPkr": { "type": "number" },
+        "expenseDate": { "type": "string", "maxLength": 20 },
+        "paymentMethod": { "type": "string", "maxLength": 48 },
+        "paidTo": { "type": "string", "maxLength": 140 },
+        "referenceNumber": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 600 },
+        "referenceNote": { "type": "string", "maxLength": 400 },
+        "receiptFileName": { "type": "string", "maxLength": 180 },
+        "receiptMimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"] },
+        "receiptDataUrl": { "type": "string", "maxLength": 420000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "addedByEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["expenseHeadId", "expenseHeadName", "title", "amountPkr", "expenseDate", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Customer Announcement",
+      "description": "Admin-published broadcast notice reflected in the mobile app.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "titleUr": { "type": "string", "maxLength": 160 },
+        "bodyEn": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "bodyUr": { "type": "string", "maxLength": 600 },
+        "audience": { "type": "string", "enum": ["all_customers", "verified_users", "pending_users"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "bodyEn", "audience", "active", "createdAt", "updatedAt"]
+    },
+    "AdminSettings": {
+      "title": "Admin Platform Settings",
+      "description": "Global business configuration controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "maxLength": 120 },
+        "defaultCurrency": { "type": "string", "enum": ["PKR", "GBP", "USD", "AED"] },
+        "taxRatePercent": { "type": "number" },
+        "supportEmail": { "type": "string", "maxLength": 180 },
+        "supportWhatsapp": { "type": "string", "maxLength": 32 },
+        "autoApproveAccounts": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "defaultCurrency", "taxRatePercent", "updatedAt"]
+    },
+    "NotificationDelivery": {
+      "title": "Notification Delivery Attempt",
+      "description": "Idempotent notification delivery log recording push/WhatsApp/in-app attempts and results.",
+      "type": "object",
+      "properties": {
+        "idempotencyKey": { "type": "string", "maxLength": 160 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["push", "whatsapp", "in_app"] },
+        "eventType": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["delivered", "queued", "failed", "skipped_opted_out", "duplicate_prevented"] },
+        "failureReason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idempotencyKey", "ownerId", "channel", "eventType", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "Authorized Administrator Account",
+      "description": "Server-managed administrator role document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "finance_admin", "operations_admin"] },
+        "active": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "role", "active"]
+    },
+    "PublicSiteConfig": {
+      "title": "Public Website Content & SEO Configuration",
+      "description": "Admin-managed public landing page copy, imagery, contact links, footer details, and SEO metadata.",
+      "type": "object",
+      "properties": {
+        "heroHeadline": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "heroDescription": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "heroImageUrl": { "type": "string", "maxLength": 420000 },
+        "heroPrimaryCtaText": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "heroPrimaryCtaLink": { "type": "string", "maxLength": 240 },
+        "heroSecondaryCtaText": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "heroSecondaryCtaLink": { "type": "string", "maxLength": 240 },
+        "aboutHeading": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "aboutDescription": { "type": "string", "minLength": 10, "maxLength": 1600 },
+        "aboutImageUrl": { "type": "string", "maxLength": 420000 },
+        "contactEmail": { "type": "string", "maxLength": 180 },
+        "contactWhatsapp": { "type": "string", "maxLength": 36 },
+        "contactAddress": { "type": "string", "maxLength": 240 },
+        "footerDescription": { "type": "string", "maxLength": 400 },
+        "socialFacebook": { "type": "string", "maxLength": 240 },
+        "socialInstagram": { "type": "string", "maxLength": 240 },
+        "socialYoutube": { "type": "string", "maxLength": 240 },
+        "socialLinkedin": { "type": "string", "maxLength": 240 },
+        "privacyPolicyUrl": { "type": "string", "maxLength": 240 },
+        "termsUrl": { "type": "string", "maxLength": 240 },
+        "providerAgreementUrl": { "type": "string", "maxLength": 240 },
+        "cancellationPolicyUrl": { "type": "string", "maxLength": 240 },
+        "seoPageTitle": { "type": "string", "maxLength": 120 },
+        "seoMetaDescription": { "type": "string", "maxLength": 240 },
+        "seoCanonicalUrl": { "type": "string", "maxLength": 240 },
+        "seoOgTitle": { "type": "string", "maxLength": 120 },
+        "seoOgDescription": { "type": "string", "maxLength": 240 },
+        "seoOgImageUrl": { "type": "string", "maxLength": 420000 },
+        "seoFaviconUrl": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroHeadline", "heroDescription", "aboutHeading", "aboutDescription", "updatedAt"]
+    },
+    "PublicWorkProgressItem": {
+      "title": "Publicly Approved Work Progress Media",
+      "description": "Admin-approved before, during, and after grave care photography or video containing zero private customer identifiers.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "stage": { "type": "string", "enum": ["before", "during", "after"] },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "mediaUrl": { "type": "string", "minLength": 4, "maxLength": 420000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 420000 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "serviceId": { "type": "string", "maxLength": 64 },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "cemeteryName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "completionDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "approvedForPublic": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "stage", "mediaType", "mediaUrl", "serviceName", "city", "cemeteryName", "completionDate", "approvedForPublic", "published", "createdAt", "updatedAt"]
+    },
+    "PublicCustomerReview": {
+      "title": "Admin-Approved Public Customer Review",
+      "description": "Genuine customer feedback moderated and approved by an administrator for public display.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "reviewText": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "serviceCategory": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "reviewDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "approvedForPublic": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "rating", "reviewText", "serviceCategory", "reviewDate", "approvedForPublic", "published", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Active customer profile documents indexed by Firebase Auth UID." },
+    "/customers/{customerId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Canonical customer account records synchronized with Admin Dashboard." },
+    "/admin_users/{adminId}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Authorized administrator role documents." },
+    "/cemeteries/{cemeteryId}": { "schema": { "$ref": "#/entities/Cemetery" }, "description": "Admin-managed Pakistani cemetery directory." },
+    "/graves/{graveId}": { "schema": { "$ref": "#/entities/GraveRecord" }, "description": "Registered graves strictly owned by customer UID." },
+    "/graves/{graveId}/documents/{docId}": { "schema": { "$ref": "#/entities/GraveDocument" }, "description": "Private verification documents under a grave record." },
+    "/grave_certificates/{certId}": { "schema": { "$ref": "#/entities/GraveDocument" }, "description": "Top-level private grave allotment certificates indexed for admin verification." },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/CareServiceCatalog" }, "description": "Admin-configurable maintenance services and pricing." },
+    "/visiting_sessions/{sessionId}": { "schema": { "$ref": "#/entities/VisitingSession" }, "description": "Advance-announced cemetery visiting sessions." },
+    "/time_slots/{slotId}": { "schema": { "$ref": "#/entities/TimeSlot" }, "description": "Capacity-controlled session time slots." },
+    "/bookings/{bookingId}": { "schema": { "$ref": "#/entities/BookingRecord" }, "description": "Customer maintenance bookings linked to verified graves." },
+    "/booking_services/{itemId}": { "schema": { "$ref": "#/entities/BookingServiceItem" }, "description": "Normalized service line items per booking." },
+    "/caretakers/{caretakerId}": { "schema": { "$ref": "#/entities/Caretaker" }, "description": "Verified local caretaker profiles." },
+    "/caretaker_assignments/{assignmentId}": { "schema": { "$ref": "#/entities/CaretakerAssignment" }, "description": "Booking-to-caretaker assignments." },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Server-verified payment records (immutable for customers)." },
+    "/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/InvoiceRecord" }, "description": "Legally retained tax invoice records (immutable once issued)." },
+    "/service_evidence/{evidenceId}": { "schema": { "$ref": "#/entities/ServiceEvidence" }, "description": "Private before/after photos and completion videos." },
+    "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Active customer-caretaker messaging threads." },
+    "/conversations/{conversationId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages within an active conversation." },
+    "/chat_conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Canonical customer-caretaker chat conversations." },
+    "/chat_messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Canonical chat messages linked to a conversation." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "Customer push and WhatsApp notification history." },
+    "/notification_deliveries/{deliveryId}": { "schema": { "$ref": "#/entities/NotificationDelivery" }, "description": "Idempotent notification delivery attempts and results." },
+    "/customer_consents/{customerId}": { "schema": { "$ref": "#/entities/CustomerConsent" }, "description": "Customer opt-in consent records for WhatsApp & push channels." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Admin-only immutable security & compliance audit trail." },
+    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Active customer support inquiries." },
+    "/support_tickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Canonical support & complaint tickets." },
+    "/expense_heads/{headId}": { "schema": { "$ref": "#/entities/ExpenseHead" }, "description": "Admin-managed expense heads for operational finance." },
+    "/expenses/{expenseId}": { "schema": { "$ref": "#/entities/ExpenseRecord" }, "description": "Admin-recorded operational business expenses." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Admin-published announcements reflected in the mobile app." },
+    "/admin_settings/{settingId}": { "schema": { "$ref": "#/entities/AdminSettings" }, "description": "Admin-controlled platform settings." },
+    "/public_site_config/{configId}": { "schema": { "$ref": "#/entities/PublicSiteConfig" }, "description": "Public landing page Hero, About, Contact, Footer, and SEO configuration." },
+    "/public_work_progress/{itemId}": { "schema": { "$ref": "#/entities/PublicWorkProgressItem" }, "description": "Publicly approved before/during/after work progress gallery media." },
+    "/public_reviews/{reviewId}": { "schema": { "$ref": "#/entities/PublicCustomerReview" }, "description": "Admin-moderated and approved public customer reviews." }
+  }
+}
