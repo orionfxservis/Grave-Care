@@ -434,10 +434,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       siteConfig.seoMetaDescription || DEFAULT_PUBLIC_SITE_CONFIG.seoMetaDescription;
     const ogTitle = siteConfig.seoOgTitle || pageTitle;
     const ogDesc = siteConfig.seoOgDescription || metaDesc;
-    const ogImage = siteConfig.seoOgImageUrl || LANDING_HERO_IMAGE;
+    const ogImage = siteConfig.seoOgImageUrl || DEFAULT_PUBLIC_SITE_CONFIG.seoOgImageUrl;
     const absoluteOgImage = ogImage.startsWith('http')
       ? ogImage
-      : `${window.location.origin}${ogImage.startsWith('/') ? '' : '/'}${ogImage}`;
+      : new URL(ogImage, window.location.href).toString();
 
     document.title = pageTitle;
 

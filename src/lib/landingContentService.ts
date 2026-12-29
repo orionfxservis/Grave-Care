@@ -63,11 +63,11 @@ export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
   seoPageTitle: 'Grave Care Pakistan – Care, Respect & Remembrance',
   seoMetaDescription:
     'Arrange verified grave cleaning, washing, flower placement, and scheduled cemetery visits in Pakistan with private photo and video updates.',
-  seoCanonicalUrl: '',
+  seoCanonicalUrl: 'https://orionfxservis.github.io/Grave-Care/',
   seoOgTitle: 'Grave Care Pakistan – Care, Respect & Remembrance',
   seoOgDescription:
     'Arrange professional grave care for your loved ones in Pakistan, even when you are living abroad. Book cleaning, maintenance, flower placement, and scheduled visits.',
-  seoOgImageUrl: LANDING_HERO_IMAGE,
+  seoOgImageUrl: 'https://orionfxservis.github.io/Grave-Care/og-image.png',
   seoFaviconUrl: '',
 };
 
@@ -209,7 +209,7 @@ export async function fetchPublicSiteConfig(): Promise<PublicSiteConfig> {
       seoOgTitle: clamp(String(d.seoOgTitle || ''), 120) || DEFAULT_PUBLIC_SITE_CONFIG.seoOgTitle,
       seoOgDescription:
         clamp(String(d.seoOgDescription || ''), 240) || DEFAULT_PUBLIC_SITE_CONFIG.seoOgDescription,
-      seoOgImageUrl: sanitizeSafeMediaUrl(String(d.seoOgImageUrl || ''), LANDING_HERO_IMAGE),
+      seoOgImageUrl: sanitizeSafeMediaUrl(String(d.seoOgImageUrl || ''), DEFAULT_PUBLIC_SITE_CONFIG.seoOgImageUrl),
       seoFaviconUrl: sanitizeSafeMediaUrl(String(d.seoFaviconUrl || ''), ''),
       updatedAt: formatTs(d.updatedAt),
     };
