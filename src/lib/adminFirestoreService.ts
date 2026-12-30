@@ -1579,23 +1579,40 @@ export function generateSessionTimeSlots(params: {
     rawWindows.push({ start: formatMinutes24(startM), end: formatMinutes24(endM) });
   }
 
-  const totalCap = Math.max(rawWindows.length, Number(params.totalSlots) || rawWindows.length);
-  const baseCap = Math.floor(totalCap / rawWindows.length);
-  let remainder = totalCap % rawWindows.length;
+  const parsedTotal = Number(params.totalSlots);
+  const desiredTotal =
+    Number.isFinite(parsedTotal) && parsedTotal >= 0 ? Math.floor(parsedTotal) : rawWindows.length;
+  const totalExistingBooked = rawWindows.reduce(
+    (sum, _, idx) => sum + (params.existingSlots?.[idx]?.bookedCount ?? 0),
+    0,
+  );
+  const targetTotal = Math.max(desiredTotal, totalExistingBooked);
+  const extraNeeded = Math.max(0, targetTotal - totalExistingBooked);
 
-  return rawWindows.map((w, idx) => {
-    const cap = baseCap + (remainder > 0 ? 1 : 0);
-    if (remainder > 0) remainder -= 1;
-    const prevBooked = params.existingSlots?.[idx]?.bookedCount ?? 0;
-    return {
-      id: `slot-${idx + 1}`,
-      startTime: w.start,
-      endTime: w.end,
-      labelEn: `${w.start}–${w.end}`,
-      capacity: Math.max(cap, prevBooked),
-      bookedCount: prevBooked,
-    };
-  });
+  const capacities = rawWindows.map((_, idx) => params.existingSlots?.[idx]?.bookedCount ?? 0);
+  if (rawWindows.length > 0 && extraNeeded > 0) {
+    const baseAdd = Math.floor(extraNeeded / rawWindows.length);
+    let remainder = extraNeeded % rawWindows.length;
+    for (let i = 0; i < rawWindows.length; i += 1) {
+      capacities[i] += baseAdd + (remainder > 0 ? 1 : 0);
+      if (remainder > 0) remainder -= 1;
+    }
+  }
+
+  return rawWindows
+    .map((w, idx) => {
+      const prevBooked = params.existingSlots?.[idx]?.bookedCount ?? 0;
+      const cap = capacities[idx];
+      return {
+        id: `slot-${idx + 1}`,
+        startTime: w.start,
+        endTime: w.end,
+        labelEn: `${w.start}–${w.end}`,
+        capacity: cap,
+        bookedCount: prevBooked,
+      };
+    })
+    .filter((slot) => slot.capacity > 0 || slot.bookedCount > 0);
 }
 
 export async function saveAdminSession(params: {

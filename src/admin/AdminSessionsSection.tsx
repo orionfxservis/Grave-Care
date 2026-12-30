@@ -131,7 +131,7 @@ export const AdminSessionsSection: React.FC<{
     endTime: '13:00',
     bookingOpensAt: new Date().toISOString().slice(0, 10),
     bookingClosesAt: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
-    totalSlots: 30,
+    totalSlots: 30 as number | '',
     slotDurationMinutes: 30,
     availableServiceIds: [] as string[],
     description:
@@ -149,10 +149,14 @@ export const AdminSessionsSection: React.FC<{
         startTime: form.startTime,
         endTime: form.endTime,
         slotDurationMinutes: form.slotDurationMinutes,
-        totalSlots: form.totalSlots,
+        totalSlots: form.totalSlots === '' ? 0 : form.totalSlots,
         existingSlots: editing?.timeSlots,
       }),
     [form.startTime, form.endTime, form.slotDurationMinutes, form.totalSlots, editing?.timeSlots],
+  );
+  const previewTotalCapacity = useMemo(
+    () => previewTimeSlots.reduce((sum, sl) => sum + sl.capacity, 0),
+    [previewTimeSlots],
   );
 
   // Real booking lookup per session
@@ -268,7 +272,7 @@ export const AdminSessionsSection: React.FC<{
       endTime: s.endTime.replace(/\s*(AM|PM)/i, '').trim() || '13:00',
       bookingOpensAt: s.bookingOpensAt,
       bookingClosesAt: s.bookingClosesAt,
-      totalSlots: s.totalCapacity || 30,
+      totalSlots: s.totalCapacity ?? 30,
       slotDurationMinutes: s.slotDurationMinutes || 30,
       availableServiceIds: s.availableServiceIds || [],
       description: s.description || '',
@@ -528,7 +532,7 @@ export const AdminSessionsSection: React.FC<{
 
   const getSessionSlotMetrics = (s: VisitingSession) => {
     const activeBookings = bookingsBySessionId.get(s.id) || [];
-    const totalSlots = s.totalCapacity || s.timeSlots.reduce((acc, sl) => acc + sl.capacity, 0);
+    const totalSlots = s.totalCapacity ?? s.timeSlots.reduce((acc, sl) => acc + sl.capacity, 0);
     const bookedFromSlots = s.timeSlots.reduce((acc, sl) => acc + (sl.bookedCount || 0), 0);
     const bookedSlots = Math.max(bookedFromSlots, activeBookings.length);
     const availableSlots = Math.max(0, totalSlots - bookedSlots);
@@ -782,10 +786,21 @@ export const AdminSessionsSection: React.FC<{
                   <input
                     required
                     type="number"
-                    min={1}
+                    min={0}
                     max={300}
+                    step={1}
                     value={form.totalSlots}
-                    onChange={(e) => setForm({ ...form, totalSlots: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') {
+                        setForm({ ...form, totalSlots: '' });
+                        return;
+                      }
+                      const parsed = Math.floor(Number(raw));
+                      if (!Number.isNaN(parsed)) {
+                        setForm({ ...form, totalSlots: Math.max(0, Math.min(300, parsed)) });
+                      }
+                    }}
                     className={ADMIN_INPUT_CLS}
                   />
                 </div>
@@ -912,7 +927,7 @@ export const AdminSessionsSection: React.FC<{
               <div className="rounded-xl border border-[#E6DFD1] bg-[#F7F5EF]/60 p-3.5">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-xs font-semibold text-[#183F32]">
-                    Generated Slot Schedule ({previewTimeSlots.length} windows · {form.totalSlots} total slots)
+                    Generated Slot Schedule ({previewTimeSlots.length} windows · {previewTotalCapacity} total slots)
                   </p>
                   <span className="text-[11px] text-[#65716B]">
                     {form.slotDurationMinutes} mins per slot
@@ -975,7 +990,7 @@ export const AdminSessionsSection: React.FC<{
                     <strong>Booking Window:</strong> {form.bookingOpensAt} → {form.bookingClosesAt}
                   </p>
                   <p className="text-[#414B47]">
-                    <strong>Capacity:</strong> {form.totalSlots} total slots across{' '}
+                    <strong>Capacity:</strong> {previewTotalCapacity} total slots across{' '}
                     {previewTimeSlots.length} intervals ({form.slotDurationMinutes} mins each)
                   </p>
                 </div>
