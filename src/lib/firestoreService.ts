@@ -95,10 +95,16 @@ export async function fetchCustomerProfile(uid: string): Promise<CustomerProfile
 export async function createCustomerProfile(profile: CustomerProfile): Promise<void> {
   const path = `customers/${profile.uid}`;
   try {
+    const uid = clampString(profile.uid, 128);
+    const [custSnap, userSnap] = await Promise.all([
+      getDoc(doc(db, 'customers', uid)).catch(() => null),
+      getDoc(doc(db, 'users', uid)).catch(() => null),
+    ]);
+
     const payload = {
-      uid: clampString(profile.uid, 128),
+      uid,
       fullName: clampString(profile.fullName || 'Customer', 120),
-      email: clampString(profile.email, 180),
+      email: clampString(profile.email, 180).toLowerCase(),
       countryCode: clampString(profile.countryCode || '+44', 8),
       mobileNumber: clampString(profile.mobileNumber, 24),
       internationalMobileNumber: clampString(profile.internationalMobileNumber, 24),
@@ -112,12 +118,64 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'customers', profile.uid), payload);
-    batch.set(doc(db, 'users', profile.uid), payload);
-    await batch.commit();
+
+    const editableUpdates: Record<string, unknown> = {
+      fullName: payload.fullName,
+      countryCode: payload.countryCode,
+      mobileNumber: payload.mobileNumber,
+      internationalMobileNumber: payload.internationalMobileNumber,
+      whatsappNumber: payload.whatsappNumber,
+      countryOfResidence: payload.countryOfResidence,
+      preferredLanguage: payload.preferredLanguage,
+      updatedAt: serverTimestamp(),
+    };
+
+    const custExists = Boolean(custSnap?.exists());
+    const userExists = Boolean(userSnap?.exists());
+
+    if (!custExists || !userExists) {
+      const batch = writeBatch(db);
+      if (!custExists) batch.set(doc(db, 'customers', uid), payload);
+      if (!userExists) batch.set(doc(db, 'users', uid), payload);
+      await batch.commit();
+    }
+
+    if (custExists) {
+      await updateDoc(doc(db, 'customers', uid), editableUpdates).catch(() => {});
+      if (profile.emailVerified && !custSnap?.data()?.emailVerified) {
+        await updateDoc(doc(db, 'customers', uid), {
+          emailVerified: true,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    }
+    if (userExists) {
+      await updateDoc(doc(db, 'users', uid), editableUpdates).catch(() => {});
+      if (profile.emailVerified && !userSnap?.data()?.emailVerified) {
+        await updateDoc(doc(db, 'users', uid), {
+          emailVerified: true,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function markCustomerEmailVerifiedInFirestore(uid: string): Promise<void> {
+  const path = `customers/${uid}`;
+  try {
+    const payload = {
+      emailVerified: true,
+      updatedAt: serverTimestamp(),
+    };
+    await Promise.all([
+      updateDoc(doc(db, 'customers', uid), payload).catch(() => {}),
+      updateDoc(doc(db, 'users', uid), payload).catch(() => {}),
+    ]);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

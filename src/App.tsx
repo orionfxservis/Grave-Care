@@ -29,6 +29,7 @@ import {
   fetchUserConversations,
   fetchUserGraves,
   fetchUserNotificationsFromFirestore,
+  markCustomerEmailVerifiedInFirestore,
   markCustomerMobileVerifiedInFirestore,
   markNotificationReadInFirestore,
   rescheduleBookingInFirestore,
@@ -369,7 +370,7 @@ function GraveCareApp() {
         profile = {
           uid,
           fullName: bestName,
-          email: fallbackEmail || savedPending?.email || '',
+          email: (fallbackEmail || savedPending?.email || '').toLowerCase(),
           countryCode: savedPending?.countryCode || '+44',
           mobileNumber: savedPending?.mobileNumber || '',
           internationalMobileNumber: savedPending?.internationalMobileNumber || '',
@@ -382,11 +383,11 @@ function GraveCareApp() {
           accountStatus: 'pending',
           isDemo: false,
         };
+        await createCustomerProfile(profile).catch(() => {});
         if (emailVerified) {
-          await createCustomerProfile(profile);
           clearPendingProfileFromStorage(uid);
         }
-      } else if (emailVerified) {
+      } else {
         const healUpdates: Partial<
           Pick<
             CustomerProfile,
@@ -429,7 +430,11 @@ function GraveCareApp() {
         if (Object.keys(healUpdates).length > 0) {
           await updateCustomerProfileFields(uid, healUpdates).catch(() => {});
         }
-        if (savedPending) {
+        if (emailVerified && !profile.emailVerified) {
+          profile = { ...profile, emailVerified: true };
+          await markCustomerEmailVerifiedInFirestore(uid).catch(() => {});
+        }
+        if (emailVerified && savedPending) {
           clearPendingProfileFromStorage(uid);
         }
       }
@@ -749,6 +754,7 @@ function GraveCareApp() {
           isDemo: false,
         };
         writePendingProfileToStorage(profile);
+        await createCustomerProfile(profile).catch(() => {});
         setPendingProfile(profile);
         setCustomer(profile);
         navigate({ name: 'email_verification' });
@@ -1019,42 +1025,47 @@ function GraveCareApp() {
     if (auth.currentUser && activeProfile && !activeProfile.isDemo) {
       try {
         await auth.currentUser.reload();
-        if (auth.currentUser.emailVerified) {
+        const isEmailVerified = Boolean(auth.currentUser.emailVerified);
+        if (isEmailVerified) {
           await auth.currentUser.getIdToken(true);
-          const readyProfile: CustomerProfile = {
-            ...activeProfile,
-            uid: auth.currentUser.uid,
-            fullName: resolveBestFullName(
-              pendingProfile?.fullName,
-              storedPending?.fullName,
-              customer?.fullName,
-              auth.currentUser.displayName,
-              auth.currentUser.email?.split('@')[0],
-            ),
-            email: auth.currentUser.email || activeProfile.email,
-            countryCode: pendingProfile?.countryCode || storedPending?.countryCode || activeProfile.countryCode,
-            mobileNumber: pendingProfile?.mobileNumber || storedPending?.mobileNumber || activeProfile.mobileNumber,
-            internationalMobileNumber:
-              pendingProfile?.internationalMobileNumber ||
-              storedPending?.internationalMobileNumber ||
-              activeProfile.internationalMobileNumber ||
-              '',
-            whatsappNumber:
-              pendingProfile?.whatsappNumber || storedPending?.whatsappNumber || activeProfile.whatsappNumber,
-            countryOfResidence:
-              pendingProfile?.countryOfResidence ||
-              storedPending?.countryOfResidence ||
-              activeProfile.countryOfResidence ||
-              '',
-            emailVerified: true,
-            accountStatus: activeProfile.accountStatus || 'pending',
-          };
-          await createCustomerProfile(readyProfile)
-            .then(() => clearPendingProfileFromStorage(auth.currentUser!.uid))
-            .catch(() => {});
-          setPendingProfile(readyProfile);
-          setCustomer(readyProfile);
         }
+        const readyProfile: CustomerProfile = {
+          ...activeProfile,
+          uid: auth.currentUser.uid,
+          fullName: resolveBestFullName(
+            pendingProfile?.fullName,
+            storedPending?.fullName,
+            customer?.fullName,
+            auth.currentUser.displayName,
+            auth.currentUser.email?.split('@')[0],
+          ),
+          email: (auth.currentUser.email || activeProfile.email).toLowerCase(),
+          countryCode: pendingProfile?.countryCode || storedPending?.countryCode || activeProfile.countryCode,
+          mobileNumber: pendingProfile?.mobileNumber || storedPending?.mobileNumber || activeProfile.mobileNumber,
+          internationalMobileNumber:
+            pendingProfile?.internationalMobileNumber ||
+            storedPending?.internationalMobileNumber ||
+            activeProfile.internationalMobileNumber ||
+            '',
+          whatsappNumber:
+            pendingProfile?.whatsappNumber || storedPending?.whatsappNumber || activeProfile.whatsappNumber,
+          countryOfResidence:
+            pendingProfile?.countryOfResidence ||
+            storedPending?.countryOfResidence ||
+            activeProfile.countryOfResidence ||
+            '',
+          emailVerified: isEmailVerified,
+          accountStatus: activeProfile.accountStatus || 'pending',
+        };
+        await createCustomerProfile(readyProfile)
+          .then(() => {
+            if (isEmailVerified) {
+              clearPendingProfileFromStorage(auth.currentUser!.uid);
+            }
+          })
+          .catch(() => {});
+        setPendingProfile(readyProfile);
+        setCustomer(readyProfile);
       } catch {
         // Keep local state intact and let user see status on dashboard
       }
@@ -1371,7 +1382,7 @@ function GraveCareApp() {
     ) => {
       if (!customer) return;
       setCustomer((prev) => (prev ? { ...prev, ...updates } : prev));
-      if (!customer.isDemo && auth.currentUser?.emailVerified) {
+      if (!customer.isDemo && auth.currentUser) {
         await updateCustomerProfileFields(customer.uid, {
           fullName: updates.fullName,
           mobileNumber: updates.mobileNumber,
@@ -1398,14 +1409,9 @@ function GraveCareApp() {
       const merged: CustomerProfile = { ...customer, ...updates };
       setCustomer(merged);
       setLang(updates.preferredLanguage);
-      if (!customer.isDemo && auth.currentUser?.emailVerified) {
+      if (!customer.isDemo && auth.currentUser) {
         await updateProfile(auth.currentUser, { displayName: updates.fullName }).catch(() => {});
-        const existing = await fetchCustomerProfile(customer.uid).catch(() => null);
-        if (!existing) {
-          await createCustomerProfile(merged);
-        } else {
-          await updateCustomerProfileFields(customer.uid, updates);
-        }
+        await createCustomerProfile(merged).catch(() => {});
       }
     },
     [customer],

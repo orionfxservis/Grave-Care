@@ -1015,18 +1015,19 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerifiedUser() &&
+      allow create: if isSignedIn() &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == request.auth.uid &&
+        (!('email' in request.auth.token) || incoming().email.lower() == request.auth.token.email.lower()) &&
         incoming().role == 'customer' &&
         (!('accountStatus' in incoming()) || incoming().accountStatus == 'pending') &&
-        incoming().emailVerified == true &&
+        incoming().emailVerified == ('email_verified' in request.auth.token && request.auth.token.email_verified == true) &&
         incoming().mobileVerified == ('phone_number' in request.auth.token && request.auth.token.phone_number != null) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
+      allow update: if isSignedIn() &&
         isValidId(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
@@ -1052,6 +1053,19 @@ service cloud.firestore {
           ) ||
           (
             isOwner(userId) &&
+            isVerifiedUser() &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().emailVerified == true &&
+            incoming().mobileVerified == existing().mobileVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'emailVerified',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            isVerifiedUser() &&
             incoming().role == existing().role &&
             incoming().email == existing().email &&
             incoming().emailVerified == existing().emailVerified &&
@@ -1070,18 +1084,19 @@ service cloud.firestore {
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && (isOwner(customerId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerifiedUser() &&
+      allow create: if isSignedIn() &&
         isValidId(customerId) &&
         isOwner(customerId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == request.auth.uid &&
+        (!('email' in request.auth.token) || incoming().email.lower() == request.auth.token.email.lower()) &&
         incoming().role == 'customer' &&
         (!('accountStatus' in incoming()) || incoming().accountStatus == 'pending') &&
-        incoming().emailVerified == true &&
+        incoming().emailVerified == ('email_verified' in request.auth.token && request.auth.token.email_verified == true) &&
         incoming().mobileVerified == ('phone_number' in request.auth.token && request.auth.token.phone_number != null) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
+      allow update: if isSignedIn() &&
         isValidId(customerId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
@@ -1107,6 +1122,19 @@ service cloud.firestore {
           ) ||
           (
             isOwner(customerId) &&
+            isVerifiedUser() &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().emailVerified == true &&
+            incoming().mobileVerified == existing().mobileVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'emailVerified',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(customerId) &&
+            isVerifiedUser() &&
             incoming().role == existing().role &&
             incoming().email == existing().email &&
             incoming().emailVerified == existing().emailVerified &&
