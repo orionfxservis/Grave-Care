@@ -72,6 +72,7 @@ service cloud.firestore {
           'email',
           'countryCode',
           'mobileNumber',
+          'internationalMobileNumber',
           'whatsappNumber',
           'countryOfResidence',
           'preferredLanguage',
@@ -90,6 +91,7 @@ service cloud.firestore {
         isBoundedString(data.email, 3, 180) &&
         isOptionalBoundedString(data, 'countryCode', 8) &&
         isOptionalBoundedString(data, 'mobileNumber', 24) &&
+        isOptionalBoundedString(data, 'internationalMobileNumber', 24) &&
         isOptionalBoundedString(data, 'whatsappNumber', 28) &&
         isOptionalBoundedString(data, 'countryOfResidence', 80) &&
         data.preferredLanguage in ['en', 'ur'] &&
@@ -1041,6 +1043,7 @@ service cloud.firestore {
               'fullName',
               'countryCode',
               'mobileNumber',
+              'internationalMobileNumber',
               'whatsappNumber',
               'countryOfResidence',
               'preferredLanguage',
@@ -1095,6 +1098,7 @@ service cloud.firestore {
               'fullName',
               'countryCode',
               'mobileNumber',
+              'internationalMobileNumber',
               'whatsappNumber',
               'countryOfResidence',
               'preferredLanguage',

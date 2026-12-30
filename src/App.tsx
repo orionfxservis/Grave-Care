@@ -90,6 +90,59 @@ const PRE_AUTH_SCREENS = new Set<ScreenRoute['name']>([
   'forgot_password',
 ]);
 
+const GENERIC_CUSTOMER_NAMES = new Set([
+  '',
+  'customer',
+  'family member',
+  'unnamed customer',
+  'user',
+]);
+
+function pendingProfileStorageKey(uid: string): string {
+  return `grave_care_pending_profile_${uid}`;
+}
+
+function isGenericCustomerName(name?: string | null): boolean {
+  return GENERIC_CUSTOMER_NAMES.has((name || '').trim().toLowerCase());
+}
+
+function resolveBestFullName(...candidates: Array<string | null | undefined>): string {
+  for (const candidate of candidates) {
+    const trimmed = (candidate || '').trim();
+    if (trimmed.length >= 2 && !isGenericCustomerName(trimmed)) {
+      return trimmed;
+    }
+  }
+  return 'Family Member';
+}
+
+function readPendingProfileFromStorage(uid: string): CustomerProfile | null {
+  try {
+    const raw = window.localStorage.getItem(pendingProfileStorageKey(uid));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CustomerProfile;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingProfileToStorage(profile: CustomerProfile): void {
+  try {
+    window.localStorage.setItem(pendingProfileStorageKey(profile.uid), JSON.stringify(profile));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearPendingProfileFromStorage(uid: string): void {
+  try {
+    window.localStorage.removeItem(pendingProfileStorageKey(uid));
+  } catch {
+    // ignore
+  }
+}
+
 function getTabForRoute(route: ScreenRoute): BottomTab {
   switch (route.name) {
     case 'services':
@@ -190,6 +243,7 @@ function GraveCareApp() {
   const [notifications, setNotifications] = useState<AppNotification[]>(DEMO_NOTIFICATIONS);
   const phoneConfirmationRef = useRef<ConfirmationResult | null>(null);
   const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
+  const suppressAuthRedirectRef = useRef(false);
 
   const [settings, setSettings] = useState<UserSettings>({
     currency: 'PKR',
@@ -303,24 +357,80 @@ function GraveCareApp() {
   // Load live user records from Firestore
   const hydrateCloudUser = useCallback(async (uid: string, fallbackEmail: string, fallbackName: string, emailVerified: boolean) => {
     try {
+      const savedPending = readPendingProfileFromStorage(uid);
+      const bestName = resolveBestFullName(
+        savedPending?.fullName,
+        fallbackName,
+        auth.currentUser?.displayName,
+        fallbackEmail ? fallbackEmail.split('@')[0] : '',
+      );
       let profile = await fetchCustomerProfile(uid);
       if (!profile) {
         profile = {
           uid,
-          fullName: fallbackName || 'Family Member',
-          email: fallbackEmail,
-          countryCode: '+44',
-          mobileNumber: '',
-          whatsappNumber: '',
-          countryOfResidence: 'United Kingdom',
-          preferredLanguage: lang,
+          fullName: bestName,
+          email: fallbackEmail || savedPending?.email || '',
+          countryCode: savedPending?.countryCode || '+44',
+          mobileNumber: savedPending?.mobileNumber || '',
+          internationalMobileNumber: savedPending?.internationalMobileNumber || '',
+          whatsappNumber: savedPending?.whatsappNumber || '',
+          countryOfResidence: savedPending?.countryOfResidence || '',
+          preferredLanguage: savedPending?.preferredLanguage || lang,
           role: 'customer',
           emailVerified,
           mobileVerified: false,
+          accountStatus: 'pending',
           isDemo: false,
         };
         if (emailVerified) {
           await createCustomerProfile(profile);
+          clearPendingProfileFromStorage(uid);
+        }
+      } else if (emailVerified) {
+        const healUpdates: Partial<
+          Pick<
+            CustomerProfile,
+            | 'fullName'
+            | 'countryCode'
+            | 'mobileNumber'
+            | 'internationalMobileNumber'
+            | 'whatsappNumber'
+            | 'countryOfResidence'
+          >
+        > = {};
+        if (isGenericCustomerName(profile.fullName) && !isGenericCustomerName(bestName)) {
+          profile = { ...profile, fullName: bestName };
+          healUpdates.fullName = bestName;
+        }
+        if (!profile.mobileNumber && savedPending?.mobileNumber) {
+          profile = {
+            ...profile,
+            countryCode: savedPending.countryCode || profile.countryCode,
+            mobileNumber: savedPending.mobileNumber,
+          };
+          healUpdates.countryCode = profile.countryCode;
+          healUpdates.mobileNumber = profile.mobileNumber;
+        }
+        if (!profile.internationalMobileNumber && savedPending?.internationalMobileNumber) {
+          profile = {
+            ...profile,
+            internationalMobileNumber: savedPending.internationalMobileNumber,
+          };
+          healUpdates.internationalMobileNumber = savedPending.internationalMobileNumber;
+        }
+        if (!profile.whatsappNumber && savedPending?.whatsappNumber) {
+          profile = { ...profile, whatsappNumber: savedPending.whatsappNumber };
+          healUpdates.whatsappNumber = savedPending.whatsappNumber;
+        }
+        if (!profile.countryOfResidence && savedPending?.countryOfResidence) {
+          profile = { ...profile, countryOfResidence: savedPending.countryOfResidence };
+          healUpdates.countryOfResidence = savedPending.countryOfResidence;
+        }
+        if (Object.keys(healUpdates).length > 0) {
+          await updateCustomerProfileFields(uid, healUpdates).catch(() => {});
+        }
+        if (savedPending) {
+          clearPendingProfileFromStorage(uid);
         }
       }
       setCustomer(profile);
@@ -410,20 +520,22 @@ function GraveCareApp() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUid(fbUser ? fbUser.uid : null);
-      if (fbUser) {
+      if (fbUser && !suppressAuthRedirectRef.current) {
         await hydrateCloudUser(
           fbUser.uid,
           fbUser.email || '',
-          fbUser.displayName || 'Customer',
+          fbUser.displayName || '',
           fbUser.emailVerified,
         );
-        setHistory((prev) => {
-          const top = prev[prev.length - 1];
-          if (top && PRE_AUTH_SCREENS.has(top.name) && top.name !== 'onboarding') {
-            return [{ name: 'home' }];
-          }
-          return prev;
-        });
+        if (fbUser.emailVerified) {
+          setHistory((prev) => {
+            const top = prev[prev.length - 1];
+            if (top && PRE_AUTH_SCREENS.has(top.name) && top.name !== 'onboarding') {
+              return [{ name: 'home' }];
+            }
+            return prev;
+          });
+        }
       }
       setAuthReady(true);
     });
@@ -600,6 +712,7 @@ function GraveCareApp() {
       email: string;
       countryCode: string;
       mobileNumber: string;
+      internationalMobileNumber?: string;
       whatsappNumber: string;
       countryOfResidence: string;
       preferredLanguage: Language;
@@ -607,18 +720,27 @@ function GraveCareApp() {
     }) => {
       setAuthLoading(true);
       setAuthError(null);
+      suppressAuthRedirectRef.current = true;
+      const cleanFullName = data.fullName.trim();
+      const cleanEmail = data.email.trim();
+      const cleanCountryCode = data.countryCode.trim();
+      const cleanPhone = data.mobileNumber.trim();
+      const cleanIntlMobile = (data.internationalMobileNumber || '').trim();
+      const cleanWhatsapp = data.whatsappNumber.trim();
+      const cleanCountry = data.countryOfResidence.trim();
       try {
-        const cred = await createUserWithEmailAndPassword(auth, data.email, data.password);
-        await updateProfile(cred.user, { displayName: data.fullName });
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, data.password);
+        await updateProfile(cred.user, { displayName: cleanFullName }).catch(() => {});
         await sendEmailVerification(cred.user).catch(() => {});
         const profile: CustomerProfile = {
           uid: cred.user.uid,
-          fullName: data.fullName,
-          email: data.email,
-          countryCode: data.countryCode,
-          mobileNumber: data.mobileNumber,
-          whatsappNumber: data.whatsappNumber,
-          countryOfResidence: data.countryOfResidence,
+          fullName: cleanFullName,
+          email: cleanEmail,
+          countryCode: cleanCountryCode,
+          mobileNumber: cleanPhone,
+          internationalMobileNumber: cleanIntlMobile,
+          whatsappNumber: cleanWhatsapp,
+          countryOfResidence: cleanCountry,
           preferredLanguage: data.preferredLanguage,
           role: 'customer',
           emailVerified: cred.user.emailVerified,
@@ -626,6 +748,7 @@ function GraveCareApp() {
           accountStatus: 'pending',
           isDemo: false,
         };
+        writePendingProfileToStorage(profile);
         setPendingProfile(profile);
         setCustomer(profile);
         navigate({ name: 'email_verification' });
@@ -635,12 +758,13 @@ function GraveCareApp() {
           // Proceed transparently into verification preview with Demo Profile clearly marked
           const previewProfile: CustomerProfile = {
             uid: `demo-${Date.now()}`,
-            fullName: data.fullName,
-            email: data.email,
-            countryCode: data.countryCode,
-            mobileNumber: data.mobileNumber,
-            whatsappNumber: data.whatsappNumber,
-            countryOfResidence: data.countryOfResidence,
+            fullName: cleanFullName,
+            email: cleanEmail,
+            countryCode: cleanCountryCode,
+            mobileNumber: cleanPhone,
+            internationalMobileNumber: cleanIntlMobile,
+            whatsappNumber: cleanWhatsapp,
+            countryOfResidence: cleanCountry,
             preferredLanguage: data.preferredLanguage,
             role: 'customer',
             emailVerified: false,
@@ -658,6 +782,7 @@ function GraveCareApp() {
           setAuthError(msg || 'Registration failed.');
         }
       } finally {
+        suppressAuthRedirectRef.current = false;
         setAuthLoading(false);
       }
     },
@@ -707,16 +832,43 @@ function GraveCareApp() {
       const verified = Boolean(auth.currentUser.emailVerified);
       if (verified) {
         await auth.currentUser.getIdToken(true);
-        const baseProfile = pendingProfile || customer;
+        const uid = auth.currentUser.uid;
+        const storedPending = readPendingProfileFromStorage(uid);
+        const baseProfile = pendingProfile || storedPending || customer;
         if (baseProfile && !baseProfile.isDemo) {
           const updated: CustomerProfile = {
             ...baseProfile,
+            uid,
+            fullName: resolveBestFullName(
+              pendingProfile?.fullName,
+              storedPending?.fullName,
+              customer?.fullName,
+              auth.currentUser.displayName,
+              auth.currentUser.email?.split('@')[0],
+            ),
+            email: auth.currentUser.email || baseProfile.email,
+            countryCode: pendingProfile?.countryCode || storedPending?.countryCode || baseProfile.countryCode,
+            mobileNumber: pendingProfile?.mobileNumber || storedPending?.mobileNumber || baseProfile.mobileNumber,
+            internationalMobileNumber:
+              pendingProfile?.internationalMobileNumber ||
+              storedPending?.internationalMobileNumber ||
+              baseProfile.internationalMobileNumber ||
+              '',
+            whatsappNumber:
+              pendingProfile?.whatsappNumber || storedPending?.whatsappNumber || baseProfile.whatsappNumber,
+            countryOfResidence:
+              pendingProfile?.countryOfResidence ||
+              storedPending?.countryOfResidence ||
+              baseProfile.countryOfResidence ||
+              '',
             emailVerified: true,
             accountStatus: baseProfile.accountStatus || 'pending',
           };
           setPendingProfile(updated);
           setCustomer(updated);
-          await createCustomerProfile(updated).catch(() => {});
+          await createCustomerProfile(updated)
+            .then(() => clearPendingProfileFromStorage(uid))
+            .catch(() => {});
         }
         return true;
       }
@@ -861,7 +1013,9 @@ function GraveCareApp() {
       enterDemoMode(pendingProfile);
       return;
     }
-    const activeProfile = pendingProfile || customer;
+    const uid = auth.currentUser?.uid;
+    const storedPending = uid ? readPendingProfileFromStorage(uid) : null;
+    const activeProfile = pendingProfile || storedPending || customer;
     if (auth.currentUser && activeProfile && !activeProfile.isDemo) {
       try {
         await auth.currentUser.reload();
@@ -869,10 +1023,35 @@ function GraveCareApp() {
           await auth.currentUser.getIdToken(true);
           const readyProfile: CustomerProfile = {
             ...activeProfile,
+            uid: auth.currentUser.uid,
+            fullName: resolveBestFullName(
+              pendingProfile?.fullName,
+              storedPending?.fullName,
+              customer?.fullName,
+              auth.currentUser.displayName,
+              auth.currentUser.email?.split('@')[0],
+            ),
+            email: auth.currentUser.email || activeProfile.email,
+            countryCode: pendingProfile?.countryCode || storedPending?.countryCode || activeProfile.countryCode,
+            mobileNumber: pendingProfile?.mobileNumber || storedPending?.mobileNumber || activeProfile.mobileNumber,
+            internationalMobileNumber:
+              pendingProfile?.internationalMobileNumber ||
+              storedPending?.internationalMobileNumber ||
+              activeProfile.internationalMobileNumber ||
+              '',
+            whatsappNumber:
+              pendingProfile?.whatsappNumber || storedPending?.whatsappNumber || activeProfile.whatsappNumber,
+            countryOfResidence:
+              pendingProfile?.countryOfResidence ||
+              storedPending?.countryOfResidence ||
+              activeProfile.countryOfResidence ||
+              '',
             emailVerified: true,
             accountStatus: activeProfile.accountStatus || 'pending',
           };
-          await createCustomerProfile(readyProfile).catch(() => {});
+          await createCustomerProfile(readyProfile)
+            .then(() => clearPendingProfileFromStorage(auth.currentUser!.uid))
+            .catch(() => {});
           setPendingProfile(readyProfile);
           setCustomer(readyProfile);
         }
@@ -1181,7 +1360,12 @@ function GraveCareApp() {
       updates: Partial<
         Pick<
           CustomerProfile,
-          'fullName' | 'mobileNumber' | 'whatsappNumber' | 'countryOfResidence' | 'photoURL'
+          | 'fullName'
+          | 'mobileNumber'
+          | 'internationalMobileNumber'
+          | 'whatsappNumber'
+          | 'countryOfResidence'
+          | 'photoURL'
         >
       >,
     ) => {
@@ -1191,6 +1375,7 @@ function GraveCareApp() {
         await updateCustomerProfileFields(customer.uid, {
           fullName: updates.fullName,
           mobileNumber: updates.mobileNumber,
+          internationalMobileNumber: updates.internationalMobileNumber,
           whatsappNumber: updates.whatsappNumber,
           countryOfResidence: updates.countryOfResidence,
         });
@@ -1204,6 +1389,7 @@ function GraveCareApp() {
       fullName: string;
       countryCode: string;
       mobileNumber: string;
+      internationalMobileNumber?: string;
       whatsappNumber: string;
       countryOfResidence: string;
       preferredLanguage: Language;
@@ -1213,6 +1399,7 @@ function GraveCareApp() {
       setCustomer(merged);
       setLang(updates.preferredLanguage);
       if (!customer.isDemo && auth.currentUser?.emailVerified) {
+        await updateProfile(auth.currentUser, { displayName: updates.fullName }).catch(() => {});
         const existing = await fetchCustomerProfile(customer.uid).catch(() => null);
         if (!existing) {
           await createCustomerProfile(merged);

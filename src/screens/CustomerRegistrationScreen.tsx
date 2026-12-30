@@ -21,6 +21,7 @@ interface CustomerRegistrationScreenProps {
     fullName: string;
     countryCode: string;
     mobileNumber: string;
+    internationalMobileNumber?: string;
     whatsappNumber: string;
     countryOfResidence: string;
     preferredLanguage: Language;
@@ -45,9 +46,12 @@ export function CustomerRegistrationScreen({
   const [fullName, setFullName] = useState(customer.fullName);
   const [countryCode, setCountryCode] = useState(customer.countryCode || '+44');
   const [mobileNumber, setMobileNumber] = useState(customer.mobileNumber || '');
+  const [internationalMobileNumber, setInternationalMobileNumber] = useState(
+    customer.internationalMobileNumber || '',
+  );
   const [whatsappNumber, setWhatsappNumber] = useState(customer.whatsappNumber || '');
   const [countryOfResidence, setCountryOfResidence] = useState(
-    customer.countryOfResidence || 'United Kingdom',
+    customer.countryOfResidence || '',
   );
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(
     customer.preferredLanguage || lang,
@@ -67,8 +71,9 @@ export function CustomerRegistrationScreen({
     setFullName(customer.fullName);
     setCountryCode(customer.countryCode || '+44');
     setMobileNumber(customer.mobileNumber || '');
+    setInternationalMobileNumber(customer.internationalMobileNumber || '');
     setWhatsappNumber(customer.whatsappNumber || '');
-    setCountryOfResidence(customer.countryOfResidence || 'United Kingdom');
+    setCountryOfResidence(customer.countryOfResidence || '');
     setPreferredLanguage(customer.preferredLanguage || lang);
   }, [customer, lang]);
 
@@ -80,15 +85,21 @@ export function CustomerRegistrationScreen({
       nextErrors.fullName =
         lang === 'en' ? 'Please enter your full name.' : 'براہِ کرم اپنا پورا نام درج کریں۔';
     }
+    if (!countryCode.trim()) {
+      nextErrors.countryCode =
+        lang === 'en' ? 'Select a country code.' : 'ملک کا کوڈ منتخب کریں۔';
+    }
     if (mobileNumber.replace(/\D/g, '').length < 7) {
       nextErrors.mobileNumber =
         lang === 'en'
-          ? 'Please enter a valid international mobile number.'
-          : 'براہِ کرم درست بین الاقوامی موبائل نمبر درج کریں۔';
+          ? 'Please enter a valid phone number.'
+          : 'براہِ کرم درست فون نمبر درج کریں۔';
     }
-    if (!countryOfResidence.trim()) {
-      nextErrors.countryOfResidence =
-        lang === 'en' ? 'Select your country of residence.' : 'رہائش کا ملک منتخب کریں۔';
+    if (whatsappNumber.replace(/\D/g, '').length < 7) {
+      nextErrors.whatsappNumber =
+        lang === 'en'
+          ? 'Please enter a valid WhatsApp number.'
+          : 'براہِ کرم درست واٹس ایپ نمبر درج کریں۔';
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -97,9 +108,10 @@ export function CustomerRegistrationScreen({
     try {
       await onSaveRegistration({
         fullName: fullName.trim(),
-        countryCode,
+        countryCode: countryCode.trim(),
         mobileNumber: mobileNumber.trim(),
-        whatsappNumber: whatsappNumber.trim() || `${countryCode} ${mobileNumber.trim()}`,
+        internationalMobileNumber: internationalMobileNumber.trim(),
+        whatsappNumber: whatsappNumber.trim(),
         countryOfResidence: countryOfResidence.trim(),
         preferredLanguage,
       });
@@ -186,13 +198,19 @@ export function CustomerRegistrationScreen({
           : 'غیر تصدیق شدہ',
     },
     {
-      labelEn: 'Country Code & Mobile',
-      labelUr: 'ملک کا کوڈ اور موبائل',
+      labelEn: 'Country Code & Phone',
+      labelUr: 'ملک کا کوڈ اور فون',
       value: customer.mobileNumber
         ? `${customer.countryCode} ${customer.mobileNumber}`
         : lang === 'en'
           ? 'Not set'
           : 'درج نہیں',
+      ltr: true,
+    },
+    {
+      labelEn: 'International Mobile (Optional)',
+      labelUr: 'بین الاقوامی موبائل نمبر (اختیاری)',
+      value: customer.internationalMobileNumber || (lang === 'en' ? 'Not set' : 'درج نہیں'),
       ltr: true,
     },
     {
@@ -213,9 +231,9 @@ export function CustomerRegistrationScreen({
       ltr: true,
     },
     {
-      labelEn: 'Country of Residence',
-      labelUr: 'رہائش کا ملک',
-      value: customer.countryOfResidence || '—',
+      labelEn: 'Country of Residence (Optional)',
+      labelUr: 'رہائش کا ملک (اختیاری)',
+      value: customer.countryOfResidence || (lang === 'en' ? 'Not set' : 'درج نہیں'),
     },
     {
       labelEn: 'Preferred Language',
@@ -364,23 +382,29 @@ export function CustomerRegistrationScreen({
               <select
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
+                required
                 className={FIELD_CLASS}
               >
+                <option value="">{lang === 'en' ? 'Select code' : 'کوڈ منتخب کریں'}</option>
                 {COUNTRY_CODES.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.label}
                   </option>
                 ))}
               </select>
+              {errors.countryCode && (
+                <p className="text-[11px] text-[#9E2A2B] mt-1">{errors.countryCode}</p>
+              )}
             </div>
             <div className="sm:col-span-2">
-              <label className={LABEL_CLASS}>{t(lang, 'mobileLabel')} *</label>
+              <label className={LABEL_CLASS}>{t(lang, 'phoneLabel')} *</label>
               <input
                 type="tel"
                 dir="ltr"
                 value={mobileNumber}
                 onChange={(e) => setMobileNumber(e.target.value)}
                 placeholder="7700 900123"
+                required
                 className={`${FIELD_CLASS} tabular-nums`}
               />
               {errors.mobileNumber && (
@@ -391,36 +415,62 @@ export function CustomerRegistrationScreen({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className={LABEL_CLASS}>{t(lang, 'whatsappLabel')}</label>
+              <label className={LABEL_CLASS}>{t(lang, 'whatsappLabel')} *</label>
               <input
                 type="tel"
                 dir="ltr"
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
-                placeholder={`${countryCode} 7700 900123`}
+                placeholder={`${countryCode || '+44'} 7700 900123`}
+                required
                 className={`${FIELD_CLASS} tabular-nums`}
               />
+              {errors.whatsappNumber && (
+                <p className="text-[11px] text-[#9E2A2B] mt-1">{errors.whatsappNumber}</p>
+              )}
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>{t(lang, 'countryResidenceLabel')} *</label>
-              <select
-                value={countryOfResidence}
-                onChange={(e) => setCountryOfResidence(e.target.value)}
-                className={FIELD_CLASS}
-              >
-                {COUNTRY_CODES.map((c) => (
-                  <option key={c.country} value={c.country}>
-                    {c.country}
-                  </option>
-                ))}
-                <option value="Canada">Canada</option>
-                <option value="Other">Other</option>
-              </select>
-              {errors.countryOfResidence && (
-                <p className="text-[11px] text-[#9E2A2B] mt-1">{errors.countryOfResidence}</p>
-              )}
+              <label className={LABEL_CLASS}>
+                {t(lang, 'mobileLabel')}{' '}
+                <span className="font-normal text-[#65716B]">
+                  ({lang === 'en' ? 'Optional' : 'اختیاری'})
+                </span>
+              </label>
+              <input
+                type="tel"
+                dir="ltr"
+                value={internationalMobileNumber}
+                onChange={(e) => setInternationalMobileNumber(e.target.value)}
+                placeholder={lang === 'en' ? 'Optional alternative number' : 'اختیاری متبادل نمبر'}
+                className={`${FIELD_CLASS} tabular-nums`}
+              />
             </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>
+              {t(lang, 'countryResidenceLabel')}{' '}
+              <span className="font-normal text-[#65716B]">
+                ({lang === 'en' ? 'Optional' : 'اختیاری'})
+              </span>
+            </label>
+            <select
+              value={countryOfResidence}
+              onChange={(e) => setCountryOfResidence(e.target.value)}
+              className={FIELD_CLASS}
+            >
+              <option value="">
+                {lang === 'en' ? 'Select country (Optional)' : 'ملک منتخب کریں (اختیاری)'}
+              </option>
+              {COUNTRY_CODES.map((c) => (
+                <option key={c.country} value={c.country}>
+                  {c.country}
+                </option>
+              ))}
+              <option value="Canada">Canada</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
 
           <div>

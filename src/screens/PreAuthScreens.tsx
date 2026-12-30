@@ -33,6 +33,7 @@ interface PreAuthProps {
     email: string;
     countryCode: string;
     mobileNumber: string;
+    internationalMobileNumber?: string;
     whatsappNumber: string;
     countryOfResidence: string;
     preferredLanguage: Language;
@@ -107,8 +108,9 @@ export function PreAuthScreens({
   const [regEmail, setRegEmail] = useState('');
   const [countryCode, setCountryCode] = useState('+44');
   const [mobileNumber, setMobileNumber] = useState('');
+  const [internationalMobileNumber, setInternationalMobileNumber] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [countryOfResidence, setCountryOfResidence] = useState('United Kingdom');
+  const [countryOfResidence, setCountryOfResidence] = useState('');
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(lang);
   const [regPassword, setRegPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -739,10 +741,12 @@ export function PreAuthScreens({
       if (fullName.trim().length < 2) errs.fullName = lang === 'en' ? 'Enter your full name.' : 'اپنا پورا نام درج کریں۔';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail.trim()))
         errs.email = lang === 'en' ? 'Enter a valid email address.' : 'درست ای میل ایڈریس درج کریں۔';
+      if (!countryCode.trim())
+        errs.countryCode = lang === 'en' ? 'Select a country code.' : 'ملک کا کوڈ منتخب کریں۔';
       if (mobileNumber.replace(/\D/g, '').length < 7)
-        errs.mobile = lang === 'en' ? 'Enter a valid mobile number.' : 'درست موبائل نمبر درج کریں۔';
-      if (!countryOfResidence.trim())
-        errs.country = lang === 'en' ? 'Select your country of residence.' : 'رہائش کا ملک منتخب کریں۔';
+        errs.mobile = lang === 'en' ? 'Enter a valid phone number.' : 'درست فون نمبر درج کریں۔';
+      if (whatsappNumber.replace(/\D/g, '').length < 7)
+        errs.whatsapp = lang === 'en' ? 'Enter a valid WhatsApp number.' : 'درست واٹس ایپ نمبر درج کریں۔';
       if (regPassword.length < 8)
         errs.password = lang === 'en' ? 'Use at least 8 characters.' : 'کم از کم 8 حروف کا پاس ورڈ رکھیں۔';
       if (regPassword !== confirmPassword)
@@ -754,9 +758,10 @@ export function PreAuthScreens({
       await onEmailRegister({
         fullName: fullName.trim(),
         email: regEmail.trim(),
-        countryCode,
+        countryCode: countryCode.trim(),
         mobileNumber: mobileNumber.trim(),
-        whatsappNumber: whatsappNumber.trim() || `${countryCode} ${mobileNumber.trim()}`,
+        internationalMobileNumber: internationalMobileNumber.trim(),
+        whatsappNumber: whatsappNumber.trim(),
         countryOfResidence: countryOfResidence.trim(),
         preferredLanguage,
         password: regPassword,
@@ -859,23 +864,27 @@ export function PreAuthScreens({
                   <select
                     value={countryCode}
                     onChange={(e) => setCountryCode(e.target.value)}
+                    required
                     className={FIELD_CLASS}
                   >
+                    <option value="">{lang === 'en' ? 'Select code' : 'کوڈ منتخب کریں'}</option>
                     {COUNTRY_CODES.map((c) => (
                       <option key={c.code} value={c.code}>
                         {c.label}
                       </option>
                     ))}
                   </select>
+                  {regErrors.countryCode && <p className="text-[11px] text-[#9E2A2B] mt-1">{regErrors.countryCode}</p>}
                 </div>
                 <div className="sm:col-span-2">
-                  <label className={LABEL_CLASS}>{t(lang, 'mobileLabel')} *</label>
+                  <label className={LABEL_CLASS}>{t(lang, 'phoneLabel')} *</label>
                   <input
                     type="tel"
                     dir="ltr"
                     value={mobileNumber}
                     onChange={(e) => setMobileNumber(e.target.value)}
                     placeholder="7700 900123"
+                    required
                     className={`${FIELD_CLASS} tabular-nums`}
                   />
                   {regErrors.mobile && <p className="text-[11px] text-[#9E2A2B] mt-1">{regErrors.mobile}</p>}
@@ -884,32 +893,59 @@ export function PreAuthScreens({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={LABEL_CLASS}>{t(lang, 'whatsappLabel')}</label>
+                  <label className={LABEL_CLASS}>{t(lang, 'whatsappLabel')} *</label>
                   <input
                     type="tel"
                     dir="ltr"
                     value={whatsappNumber}
                     onChange={(e) => setWhatsappNumber(e.target.value)}
-                    placeholder={`${countryCode} 7700 900123`}
+                    placeholder={`${countryCode || '+44'} 7700 900123`}
+                    required
+                    className={`${FIELD_CLASS} tabular-nums`}
+                  />
+                  {regErrors.whatsapp && <p className="text-[11px] text-[#9E2A2B] mt-1">{regErrors.whatsapp}</p>}
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>
+                    {t(lang, 'mobileLabel')}{' '}
+                    <span className="font-normal text-[#65716B]">
+                      ({lang === 'en' ? 'Optional' : 'اختیاری'})
+                    </span>
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={internationalMobileNumber}
+                    onChange={(e) => setInternationalMobileNumber(e.target.value)}
+                    placeholder={lang === 'en' ? 'Optional alternative number' : 'اختیاری متبادل نمبر'}
                     className={`${FIELD_CLASS} tabular-nums`}
                   />
                 </div>
-                <div>
-                  <label className={LABEL_CLASS}>{t(lang, 'countryResidenceLabel')} *</label>
-                  <select
-                    value={countryOfResidence}
-                    onChange={(e) => setCountryOfResidence(e.target.value)}
-                    className={FIELD_CLASS}
-                  >
-                    {COUNTRY_CODES.map((c) => (
-                      <option key={c.country} value={c.country}>
-                        {c.country}
-                      </option>
-                    ))}
-                    <option value="Canada">Canada</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  {t(lang, 'countryResidenceLabel')}{' '}
+                  <span className="font-normal text-[#65716B]">
+                    ({lang === 'en' ? 'Optional' : 'اختیاری'})
+                  </span>
+                </label>
+                <select
+                  value={countryOfResidence}
+                  onChange={(e) => setCountryOfResidence(e.target.value)}
+                  className={FIELD_CLASS}
+                >
+                  <option value="">
+                    {lang === 'en' ? 'Select country (Optional)' : 'ملک منتخب کریں (اختیاری)'}
+                  </option>
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.country} value={c.country}>
+                      {c.country}
+                    </option>
+                  ))}
+                  <option value="Canada">Canada</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
 
               <div>

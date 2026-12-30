@@ -112,7 +112,8 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
         'User ID',
         'Full Name',
         'Email',
-        'Mobile Number',
+        'Phone Number',
+        'International Mobile (Optional)',
         'WhatsApp Number',
         'Country',
         'Registration Date',
@@ -125,8 +126,9 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
         u.fullName,
         u.email,
         `${u.countryCode} ${u.mobileNumber}`,
+        u.internationalMobileNumber || '—',
         u.whatsappNumber || '—',
-        u.countryOfResidence,
+        u.countryOfResidence || '—',
         u.createdAt || '—',
         u.emailVerified ? 'Verified' : 'Unverified',
         u.mobileVerified ? 'Verified' : 'Unverified',
@@ -267,17 +269,22 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
 
             <div className="rounded-xl border border-stone-100 bg-[#F7F5EF]/70 p-3">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-stone-500">
-                <Phone className="h-3.5 w-3.5" /> Mobile & Verification
+                <Phone className="h-3.5 w-3.5" /> Phone & Contact
               </p>
               <p className="mt-1 text-xs font-semibold text-stone-900 tabular-nums">
                 {liveUser.countryCode} {liveUser.mobileNumber || '—'}
               </p>
+              {liveUser.internationalMobileNumber ? (
+                <p className="mt-0.5 text-[11px] text-stone-600 tabular-nums">
+                  Intl: {liveUser.internationalMobileNumber}
+                </p>
+              ) : null}
               <p
                 className={`mt-1 text-[11px] font-semibold ${
                   liveUser.mobileVerified ? 'text-[#183F32]' : 'text-amber-700'
                 }`}
               >
-                {liveUser.mobileVerified ? '✓ Mobile OTP Verified' : '• Mobile Pending OTP'}
+                {liveUser.mobileVerified ? '✓ Mobile OTP Verified' : '• Phone on file'}
               </p>
             </div>
 
@@ -296,7 +303,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 <Globe className="h-3.5 w-3.5" /> Residence & Language
               </p>
               <p className="mt-1 text-xs font-semibold text-stone-900">
-                {liveUser.countryOfResidence}
+                {liveUser.countryOfResidence || 'Not provided'}
               </p>
               <p className="mt-1 text-[11px] text-stone-500">
                 Preferred Language:{' '}
@@ -649,7 +656,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                     <td className="px-4 py-3 text-stone-700 tabular-nums">
                       {u.whatsappNumber || '—'}
                     </td>
-                    <td className="px-4 py-3 text-stone-700">{u.countryOfResidence}</td>
+                    <td className="px-4 py-3 text-stone-700">{u.countryOfResidence || '—'}</td>
                     <td className="px-4 py-3 text-stone-500 tabular-nums">{u.createdAt || '—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-0.5 text-[11px]">

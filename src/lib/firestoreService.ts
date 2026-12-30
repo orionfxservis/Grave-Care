@@ -72,8 +72,9 @@ export async function fetchCustomerProfile(uid: string): Promise<CustomerProfile
       email: d.email,
       countryCode: d.countryCode ?? '+44',
       mobileNumber: d.mobileNumber ?? '',
+      internationalMobileNumber: d.internationalMobileNumber ?? '',
       whatsappNumber: d.whatsappNumber ?? '',
-      countryOfResidence: d.countryOfResidence ?? 'United Kingdom',
+      countryOfResidence: d.countryOfResidence ?? '',
       preferredLanguage: d.preferredLanguage === 'ur' ? 'ur' : 'en',
       role: d.role ?? 'customer',
       emailVerified: Boolean(d.emailVerified),
@@ -100,8 +101,9 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
       email: clampString(profile.email, 180),
       countryCode: clampString(profile.countryCode || '+44', 8),
       mobileNumber: clampString(profile.mobileNumber, 24),
+      internationalMobileNumber: clampString(profile.internationalMobileNumber, 24),
       whatsappNumber: clampString(profile.whatsappNumber, 28),
-      countryOfResidence: clampString(profile.countryOfResidence || 'United Kingdom', 80),
+      countryOfResidence: clampString(profile.countryOfResidence, 80),
       preferredLanguage: profile.preferredLanguage === 'ur' ? 'ur' : 'en',
       role: 'customer',
       accountStatus: 'pending',
@@ -127,6 +129,7 @@ export async function updateCustomerProfileFields(
       | 'fullName'
       | 'countryCode'
       | 'mobileNumber'
+      | 'internationalMobileNumber'
       | 'whatsappNumber'
       | 'countryOfResidence'
       | 'preferredLanguage'
@@ -139,6 +142,8 @@ export async function updateCustomerProfileFields(
     if (updates.fullName !== undefined) payload.fullName = clampString(updates.fullName, 120);
     if (updates.countryCode !== undefined) payload.countryCode = clampString(updates.countryCode, 8);
     if (updates.mobileNumber !== undefined) payload.mobileNumber = clampString(updates.mobileNumber, 24);
+    if (updates.internationalMobileNumber !== undefined)
+      payload.internationalMobileNumber = clampString(updates.internationalMobileNumber, 24);
     if (updates.whatsappNumber !== undefined) payload.whatsappNumber = clampString(updates.whatsappNumber, 28);
     if (updates.countryOfResidence !== undefined)
       payload.countryOfResidence = clampString(updates.countryOfResidence, 80);
@@ -1133,8 +1138,9 @@ export function subscribeCustomerProfile(
         email: String(d.email || ''),
         countryCode: String(d.countryCode ?? '+44'),
         mobileNumber: String(d.mobileNumber ?? ''),
+        internationalMobileNumber: String(d.internationalMobileNumber ?? ''),
         whatsappNumber: String(d.whatsappNumber ?? ''),
-        countryOfResidence: String(d.countryOfResidence ?? 'United Kingdom'),
+        countryOfResidence: String(d.countryOfResidence ?? ''),
         preferredLanguage: d.preferredLanguage === 'ur' ? 'ur' : 'en',
         role: d.role ?? 'customer',
         emailVerified: Boolean(d.emailVerified),

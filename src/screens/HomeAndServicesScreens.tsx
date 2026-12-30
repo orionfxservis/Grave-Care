@@ -277,17 +277,14 @@ export function HomeAndServicesScreens({
                 </tr>
                 <tr>
                   <td className="py-2 px-4 text-[#65716B]">
-                    {lang === 'en' ? 'International Mobile' : 'موبائل نمبر'}
+                    {lang === 'en' ? 'Phone Number' : 'فون نمبر'}
                   </td>
                   <td dir="ltr" className="py-2 px-4 font-semibold text-[#1F2623] tabular-nums text-start">
                     {customer.mobileNumber
                       ? `${customer.countryCode} ${customer.mobileNumber}`
                       : lang === 'en'
                         ? 'Not added yet'
-                        : 'درج نہیں'}{' '}
-                    <span className={customer.mobileVerified ? 'text-[#1E6B47]' : 'text-[#8A611C]'}>
-                      ({customer.mobileVerified ? (lang === 'en' ? 'OTP Verified' : 'تصدیق شدہ') : (lang === 'en' ? 'Unverified' : 'غیر تصدیق شدہ')})
-                    </span>
+                        : 'درج نہیں'}
                   </td>
                 </tr>
                 <tr>
@@ -297,8 +294,8 @@ export function HomeAndServicesScreens({
                   <td className="py-2 px-4 font-semibold text-[#1F2623]">
                     <span dir="ltr" className="tabular-nums">
                       {customer.whatsappNumber || '—'}
-                    </span>{' '}
-                    · {customer.countryOfResidence}
+                    </span>
+                    {customer.countryOfResidence ? ` · ${customer.countryOfResidence}` : ''}
                   </td>
                 </tr>
               </tbody>

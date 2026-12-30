@@ -99,6 +99,7 @@ export interface CustomerProfile {
   email: string;
   countryCode: string;
   mobileNumber: string;
+  internationalMobileNumber?: string;
   whatsappNumber: string;
   countryOfResidence: string;
   preferredLanguage: Language;

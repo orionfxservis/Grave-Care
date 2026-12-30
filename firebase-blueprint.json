@@ -10,6 +10,7 @@
         "email": { "type": "string", "format": "email", "maxLength": 180 },
         "countryCode": { "type": "string", "maxLength": 8, "pattern": "^\\+[0-9]{1,5}$" },
         "mobileNumber": { "type": "string", "maxLength": 24 },
+        "internationalMobileNumber": { "type": "string", "maxLength": 24 },
         "whatsappNumber": { "type": "string", "maxLength": 28 },
         "countryOfResidence": { "type": "string", "maxLength": 80 },
         "preferredLanguage": { "type": "string", "enum": ["en", "ur"] },
