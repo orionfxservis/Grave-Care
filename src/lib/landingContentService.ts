@@ -691,6 +691,68 @@ export async function saveAdminPublicReview(
   return docId;
 }
 
+/**
+ * Allows a customer on the public Landing Page to submit a review into Firestore
+ * strictly as pending/unapproved (`approvedForPublic: false`, `published: false`).
+ * Also writes an in-app notification record alerting the Admin team that a new
+ * review is pending approval before going live.
+ */
+export async function submitPublicCustomerReview(params: {
+  displayName: string;
+  rating: number;
+  reviewText: string;
+  serviceCategory: string;
+  reviewDate: string;
+}): Promise<string> {
+  const displayName = clamp(params.displayName, 80);
+  const reviewText = clamp(params.reviewText, 800);
+  const serviceCategory = clamp(params.serviceCategory || 'Basic Grave Cleaning', 100);
+  const reviewDate = clamp(params.reviewDate || new Date().toISOString().slice(0, 10), 32);
+  const rating = Math.min(5, Math.max(1, Math.round(Number(params.rating) || 5)));
+
+  if (displayName.length < 2) {
+    throw new Error('Please enter your display name (at least 2 characters).');
+  }
+  if (reviewText.length < 10) {
+    throw new Error('Please write at least 10 characters in your review.');
+  }
+
+  const docId = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  await setDoc(doc(db, 'public_reviews', docId), {
+    displayName,
+    rating,
+    reviewText,
+    serviceCategory,
+    reviewDate,
+    approvedForPublic: false,
+    published: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  // Notify Admin that a new customer review is pending approval (best-effort so review save always succeeds).
+  await setDoc(doc(db, 'notifications', `review_req_${docId}`), {
+    ownerId: 'admin_reviews',
+    channel: 'in_app',
+    eventType: 'new_review_approval_request',
+    titleEn: 'New Customer Review Pending Approval',
+    titleUr: 'نئی صارف رائے منظوری کے لیے زیر التواء ہے',
+    bodyEn: clamp(
+      `${displayName} submitted a ${rating}-star review for "${serviceCategory}". Approve it in Landing Page CMS → Customer Reviews to publish live.`,
+      500,
+    ),
+    bodyUr: clamp(
+      `${displayName} نے "${serviceCategory}" کے لیے ${rating} اسٹار رائے بھیجی ہے۔ شائع کرنے کے لیے لینڈنگ پیج CMS میں منظور کریں۔`,
+      500,
+    ),
+    deliveryStatus: 'delivered',
+    read: false,
+    createdAt: serverTimestamp(),
+  }).catch(() => {});
+
+  return docId;
+}
+
 export async function deleteAdminPublicReview(
   id: string,
   adminUid: string,

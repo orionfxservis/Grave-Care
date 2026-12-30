@@ -192,6 +192,7 @@ const EMPTY_SNAPSHOT: AdminDashboardSnapshot = {
   notifications: [],
   announcements: [],
   supportTickets: [],
+  pendingReviews: [],
   auditLogs: [],
   customerConsents: [],
   settings: {
@@ -228,6 +229,10 @@ export const AdminApp: React.FC<{
   const [toast, setToast] = useState<string>('');
   const [globalSearch, setGlobalSearch] = useState('');
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
+  const [cmsJumpRequest, setCmsJumpRequest] = useState<{
+    tab: 'hero' | 'reviews';
+    nonce: number;
+  }>({ tab: 'hero', nonce: 0 });
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -412,7 +417,9 @@ export const AdminApp: React.FC<{
     (g) => g.verificationStatus === 'pending_verification' || g.verificationStatus === 'under_review',
   ).length;
   const openTicketsCount = snapshot.supportTickets.filter((t) => t.status !== 'resolved').length;
-  const totalActionAlerts = pendingUsersCount + pendingGravesCount + openTicketsCount;
+  const pendingReviewsCount = snapshot.pendingReviews.length;
+  const totalActionAlerts =
+    pendingUsersCount + pendingGravesCount + openTicketsCount + pendingReviewsCount;
 
   const globalSearchResults = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
@@ -739,7 +746,9 @@ export const AdminApp: React.FC<{
                   ? pendingGravesCount
                   : item.id === 'support'
                     ? openTicketsCount
-                    : 0;
+                    : item.id === 'landing_content'
+                      ? pendingReviewsCount
+                      : 0;
 
             return (
               <button
@@ -874,7 +883,11 @@ export const AdminApp: React.FC<{
       ) : null}
 
       {/* Main Workspace Canvas (Scrolls independently while left sidebar remains fixed) */}
-      <div className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+      <div
+        className={`flex h-full min-w-0 flex-1 flex-col overscroll-contain ${
+          activeSection === 'sessions' ? 'overflow-hidden' : 'overflow-y-auto'
+        }`}
+      >
         {/* Top Header Bar */}
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#E6DFD1] bg-[#F7F5EF]/95 px-5 backdrop-blur">
           <div className="flex min-w-0 items-center gap-3">
@@ -997,6 +1010,39 @@ export const AdminApp: React.FC<{
                     <button
                       type="button"
                       onClick={() => {
+                        setActiveSection('landing_content');
+                        setCmsJumpRequest((prev) => ({ tab: 'reviews', nonce: prev.nonce + 1 }));
+                        setNotifPopoverOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-[#F7F5EF]"
+                    >
+                      <span className="font-medium text-[#1F2623]">Pending Review Approvals</span>
+                      <span className="rounded-md bg-amber-50 px-2 py-0.5 font-bold text-amber-800 tabular-nums">
+                        {pendingReviewsCount}
+                      </span>
+                    </button>
+                    {snapshot.pendingReviews.slice(0, 3).map((rev) => (
+                      <button
+                        key={`pending-rev-${rev.id}`}
+                        type="button"
+                        onClick={() => {
+                          setActiveSection('landing_content');
+                          setCmsJumpRequest((prev) => ({ tab: 'reviews', nonce: prev.nonce + 1 }));
+                          setNotifPopoverOpen(false);
+                        }}
+                        className="flex w-full flex-col gap-0.5 bg-amber-50/40 px-4 py-2 text-left hover:bg-amber-50"
+                      >
+                        <span className="truncate font-semibold text-[#183F32]">
+                          {rev.displayName} ({rev.rating}/5 ★)
+                        </span>
+                        <span className="truncate text-[11px] text-[#65716B]">
+                          {rev.serviceCategory} · Pending Approval
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
                         setActiveSection('grave_verification');
                         setNotifPopoverOpen(false);
                       }}
@@ -1093,7 +1139,11 @@ export const AdminApp: React.FC<{
         ) : null}
 
         {/* Active Section Body */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-5 lg:p-6">
+        <main
+          className={`mx-auto w-full max-w-[1440px] flex-1 p-5 lg:p-6 ${
+            activeSection === 'sessions' ? 'flex min-h-0 flex-col overflow-hidden' : ''
+          }`}
+        >
           {activeSection === 'overview' && (
             <AdminOverviewSection
               data={snapshot}
@@ -1223,6 +1273,8 @@ export const AdminApp: React.FC<{
               actor={actor}
               onToast={showToast}
               onPreviewPublicSite={onSwitchToLandingPage}
+              jumpRequest={cmsJumpRequest}
+              onReviewsChanged={refreshData}
             />
           )}
 

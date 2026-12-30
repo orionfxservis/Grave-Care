@@ -1670,6 +1670,13 @@ service cloud.firestore {
           incoming().eventType == 'new_customer_approval_request' &&
           incoming().read == false &&
           incoming().createdAt == request.time
+        ) ||
+        (
+          incoming().ownerId == 'admin_reviews' &&
+          incoming().channel == 'in_app' &&
+          incoming().eventType == 'new_review_approval_request' &&
+          incoming().read == false &&
+          incoming().createdAt == request.time
         )
       );
       allow update: if isVerifiedUser() &&
@@ -1873,11 +1880,13 @@ service cloud.firestore {
         (existing().approvedForPublic == true && existing().published == true) || isAdmin()
       );
       allow list: if (existing().approvedForPublic == true && existing().published == true) || isAdmin();
-      allow create: if isAdmin() &&
-        isValidId(reviewId) &&
+      allow create: if isValidId(reviewId) &&
         isValidPublicReview(incoming()) &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (incoming().approvedForPublic == false && incoming().published == false)
+        );
       allow update: if isAdmin() &&
         isValidId(reviewId) &&
         isValidPublicReview(incoming()) &&

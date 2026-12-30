@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AdminDashboardSnapshot } from '../lib/adminFirestoreService';
+import { SERVICE_CATEGORIES } from '../data/servicesCatalog';
 import {
   DEFAULT_PUBLIC_SITE_CONFIG,
   deleteAdminPublicReview,
@@ -89,10 +90,18 @@ export const AdminLandingContentSection: React.FC<{
   actor: AdminActor;
   onToast: (msg: string) => void;
   onPreviewPublicSite?: () => void;
-}> = ({ data, actor, onToast, onPreviewPublicSite }) => {
-  const [activeTab, setActiveTab] = useState<CmsTab>('hero');
+  jumpRequest?: { tab: 'hero' | 'reviews'; nonce: number };
+  onReviewsChanged?: () => Promise<void>;
+}> = ({ data, actor, onToast, onPreviewPublicSite, jumpRequest, onReviewsChanged }) => {
+  const [activeTab, setActiveTab] = useState<CmsTab>(jumpRequest?.nonce ? jumpRequest.tab : 'hero');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (jumpRequest && jumpRequest.nonce > 0) {
+      setActiveTab(jumpRequest.tab);
+    }
+  }, [jumpRequest]);
 
   const [config, setConfig] = useState<PublicSiteConfig>({
     ...DEFAULT_PUBLIC_SITE_CONFIG,
@@ -126,7 +135,9 @@ export const AdminLandingContentSection: React.FC<{
   const [revName, setRevName] = useState('');
   const [revRating, setRevRating] = useState(5);
   const [revText, setRevText] = useState('');
-  const [revCategory, setRevCategory] = useState(data.services[0]?.titleEn || 'Grave Cleaning');
+  const [revCategory, setRevCategory] = useState(
+    `${SERVICE_CATEGORIES[0].code}. ${SERVICE_CATEGORIES[0].labelEn}`,
+  );
   const [revDate, setRevDate] = useState(new Date().toISOString().slice(0, 10));
   const [revApproved, setRevApproved] = useState(false);
   const [revPublished, setRevPublished] = useState(false);
@@ -268,7 +279,7 @@ export const AdminLandingContentSection: React.FC<{
     setRevName('');
     setRevRating(5);
     setRevText('');
-    setRevCategory(data.services[0]?.titleEn || 'Grave Cleaning');
+    setRevCategory(`${SERVICE_CATEGORIES[0].code}. ${SERVICE_CATEGORIES[0].labelEn}`);
     setRevDate(new Date().toISOString().slice(0, 10));
     setRevApproved(false);
     setRevPublished(false);
@@ -297,6 +308,7 @@ export const AdminLandingContentSection: React.FC<{
         actor.email,
       );
       await loadCmsData();
+      if (onReviewsChanged) await onReviewsChanged();
       resetReviewForm();
       onToast('Customer review saved.');
     } catch (err) {
@@ -320,7 +332,8 @@ export const AdminLandingContentSection: React.FC<{
         actor.email,
       );
       await loadCmsData();
-      onToast(nextPublished ? 'Review approved & published.' : 'Review unpublished.');
+      if (onReviewsChanged) await onReviewsChanged();
+      onToast(nextPublished ? 'Review approved & published live.' : 'Review unpublished.');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to update review status.');
     } finally {
@@ -360,18 +373,31 @@ export const AdminLandingContentSection: React.FC<{
       <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E6DFD1] pb-3">
         {CMS_TABS.map((tab) => {
           const active = activeTab === tab.id;
+          const pendingCount =
+            tab.id === 'reviews'
+              ? reviews.filter((r) => !r.approvedForPublic || !r.published).length
+              : 0;
           return (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                 active
                   ? 'bg-[#183F32] text-[#F7F5EF]'
                   : 'border border-[#E6DFD1] bg-white text-[#414B47] hover:bg-[#EFE8D8]/60'
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {pendingCount > 0 ? (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                    active ? 'bg-[#D8C7A2] text-[#183F32]' : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {pendingCount}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -918,17 +944,24 @@ export const AdminLandingContentSection: React.FC<{
             </div>
             <div>
               <label className={ADMIN_LABEL_CLS}>Service Category</label>
-              <input
+              <select
                 value={revCategory}
                 onChange={(e) => setRevCategory(e.target.value)}
-                list="cms-services-list-rev"
                 className={ADMIN_INPUT_CLS}
-              />
-              <datalist id="cms-services-list-rev">
-                {data.services.map((s) => (
-                  <option key={s.id} value={s.titleEn} />
-                ))}
-              </datalist>
+              >
+                {SERVICE_CATEGORIES.map((cat) => {
+                  const val = `${cat.code}. ${cat.labelEn}`;
+                  return (
+                    <option key={cat.id} value={val}>
+                      {val}
+                    </option>
+                  );
+                })}
+                {revCategory &&
+                !SERVICE_CATEGORIES.some((c) => `${c.code}. ${c.labelEn}` === revCategory) ? (
+                  <option value={revCategory}>{revCategory}</option>
+                ) : null}
+              </select>
             </div>
             <div>
               <label className={ADMIN_LABEL_CLS}>Review Text *</label>
@@ -997,10 +1030,16 @@ export const AdminLandingContentSection: React.FC<{
                     </div>
                     <p className="text-[#414B47]">{rev.reviewText}</p>
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-[11px] font-medium text-[#65716B]">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                          rev.approvedForPublic && rev.published
+                            ? 'bg-emerald-50 text-[#183F32]'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
                         {rev.approvedForPublic && rev.published
                           ? 'Live on landing page'
-                          : 'Hidden from public'}
+                          : 'Pending Approval (Hidden from public)'}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -1036,6 +1075,7 @@ export const AdminLandingContentSection: React.FC<{
                           onClick={async () => {
                             await deleteAdminPublicReview(rev.id, actor.uid, actor.email);
                             await loadCmsData();
+                            if (onReviewsChanged) await onReviewsChanged();
                             onToast('Review removed.');
                           }}
                           className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700"

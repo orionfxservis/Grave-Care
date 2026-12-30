@@ -559,9 +559,9 @@ export const AdminSessionsSection: React.FC<{
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
       {/* Top KPI Summary */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-[#E6DFD1] bg-white p-3.5">
           <p className="text-[11px] font-medium text-[#65716B]">Total Sessions</p>
           <p className="mt-1 text-xl font-bold text-[#183F32] tabular-nums">{overviewStats.total}</p>
@@ -585,7 +585,7 @@ export const AdminSessionsSection: React.FC<{
       </div>
 
       {/* Header Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DFD1] bg-white p-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DFD1] bg-white p-4">
         <div>
           <h2 className="text-sm font-bold text-[#183F32]">Upcoming Visiting Sessions</h2>
           <p className="text-xs text-[#65716B]">
@@ -601,40 +601,42 @@ export const AdminSessionsSection: React.FC<{
         </button>
       </div>
 
-      {/* Create / Edit Visiting Session Wizard (Step 1: Details & Slots -> Step 2: Review & Publish) */}
+      {/* Create / Edit Visiting Session Wizard Modal (Fixed background, scrollable body) */}
       {showForm ? (
-        <div className="rounded-2xl border border-[#D8C7A2] bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between border-b border-[#E6DFD1] pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-[#183F32]">
-                {editing ? `Edit Visiting Session (${form.sessionCode})` : 'Create New Visiting Session'}
-              </h3>
-              <p className="text-[11px] text-[#65716B]">
-                {reviewStep
-                  ? 'Step 2 of 2: Review Session Summary, Slot Schedule & Consent-Aware Notifications'
-                  : 'Step 1 of 2: Session Schedule, Cemetery Details, Slots & Services'}
-              </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4 backdrop-blur-[1px]">
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D8C7A2] bg-white shadow-xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-[#E6DFD1] px-5 py-4">
+              <div>
+                <h3 className="text-sm font-bold text-[#183F32]">
+                  {editing ? `Edit Visiting Session (${form.sessionCode})` : 'Create New Visiting Session'}
+                </h3>
+                <p className="text-[11px] text-[#65716B]">
+                  {reviewStep
+                    ? 'Step 2 of 2: Review Session Summary, Slot Schedule & Consent-Aware Notifications'
+                    : 'Step 1 of 2: Session Schedule, Cemetery Details, Slots & Services'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false);
+                  setReviewStep(false);
+                }}
+                className="text-[#65716B] hover:text-[#183F32]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowForm(false);
-                setReviewStep(false);
-              }}
-              className="text-[#65716B] hover:text-[#183F32]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
 
-          {formError ? (
-            <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-              {formError}
-            </div>
-          ) : null}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+              {formError ? (
+                <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  {formError}
+                </div>
+              ) : null}
 
-          {!reviewStep ? (
-            <div className="space-y-4">
+              {!reviewStep ? (
+                <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-4">
                 <div>
                   <label className={ADMIN_LABEL_CLS}>Session ID (Automatic)</label>
@@ -933,7 +935,7 @@ export const AdminSessionsSection: React.FC<{
                     {form.slotDurationMinutes} mins per slot
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                <div className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-4 md:grid-cols-6">
                   {previewTimeSlots.map((sl) => (
                     <div
                       key={sl.id}
@@ -1077,26 +1079,30 @@ export const AdminSessionsSection: React.FC<{
               </div>
             </div>
           )}
+            </div>
+          </div>
         </div>
       ) : null}
 
-      {/* Live Visiting Sessions Cards with Slot Management Panel */}
+      {/* Live Visiting Sessions Cards (Independently scrollable while background stays fixed) */}
       {data.sessions.length === 0 ? (
-        <AdminEmptyState
-          title="No visiting sessions created yet"
-          description="Create and publish your first cemetery visiting session to make time slots visible in the Customer Mobile App."
-          action={
-            <button
-              type="button"
-              onClick={openNewSession}
-              className="rounded-lg bg-[#183F32] px-3.5 py-2 text-xs font-semibold text-[#F7F5EF]"
-            >
-              Create First Visiting Session
-            </button>
-          }
-        />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <AdminEmptyState
+            title="No visiting sessions created yet"
+            description="Create and publish your first cemetery visiting session to make time slots visible in the Customer Mobile App."
+            action={
+              <button
+                type="button"
+                onClick={openNewSession}
+                className="rounded-lg bg-[#183F32] px-3.5 py-2 text-xs font-semibold text-[#F7F5EF]"
+              >
+                Create First Visiting Session
+              </button>
+            }
+          />
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pb-2">
           {data.sessions.map((s) => {
             const { totalSlots, bookedSlots, availableSlots, capacityPct, activeBookings } =
               getSessionSlotMetrics(s);
@@ -1503,8 +1509,8 @@ export const AdminSessionsSection: React.FC<{
       {/* Modal 2: View Remaining Slots & Full Schedule */}
       {slotsModalSession ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E6DFD1] bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between gap-2 border-b border-[#E6DFD1] pb-3">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white p-5 shadow-xl">
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#E6DFD1] pb-3">
               <div>
                 <h3 className="text-sm font-bold text-[#183F32]">
                   Slot Schedule & Remaining Capacity — {slotsModalSession.title || slotsModalSession.cemeteryName}
@@ -1523,9 +1529,9 @@ export const AdminSessionsSection: React.FC<{
               </button>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-xl border border-[#E6DFD1]">
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border border-[#E6DFD1]">
               <table className="w-full text-left text-xs">
-                <thead>
+                <thead className="sticky top-0 z-10">
                   <tr className="border-b border-[#E6DFD1] bg-[#F7F5EF] text-[11px] font-semibold uppercase text-[#65716B]">
                     <th className="px-4 py-2.5">Time Slot</th>
                     <th className="px-4 py-2.5">Total Capacity</th>
@@ -1570,8 +1576,8 @@ export const AdminSessionsSection: React.FC<{
       {/* Modal 3: View Booked Customers */}
       {bookedCustomersSession ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4">
-          <div className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E6DFD1] bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between gap-2 border-b border-[#E6DFD1] pb-3">
+          <div className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white p-5 shadow-xl">
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#E6DFD1] pb-3">
               <div>
                 <h3 className="text-sm font-bold text-[#183F32]">
                   Booked Customers — {bookedCustomersSession.title || bookedCustomersSession.cemeteryName}
@@ -1612,9 +1618,9 @@ export const AdminSessionsSection: React.FC<{
                 );
               }
               return (
-                <div className="mt-4 overflow-x-auto rounded-xl border border-[#E6DFD1]">
+                <div className="mt-4 min-h-0 flex-1 overflow-auto overscroll-contain rounded-xl border border-[#E6DFD1]">
                   <table className="w-full text-left text-xs">
-                    <thead>
+                    <thead className="sticky top-0 z-10">
                       <tr className="border-b border-[#E6DFD1] bg-[#F7F5EF] text-[11px] font-semibold uppercase text-[#65716B]">
                         <th className="px-3 py-2.5">Booking Ref</th>
                         <th className="px-3 py-2.5">Customer & Contact</th>

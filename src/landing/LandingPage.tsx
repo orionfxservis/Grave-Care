@@ -16,6 +16,7 @@ import {
   MapPin,
   Menu,
   MessageCircle,
+  MessageSquareQuote,
   Play,
   RefreshCw,
   Share,
@@ -40,6 +41,7 @@ import {
   LANDING_PROGRESS_IMAGE,
   sanitizeSafeHref,
   submitPublicContactForm,
+  submitPublicCustomerReview,
 } from '../lib/landingContentService';
 import {
   CareService,
@@ -333,6 +335,82 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   } | null>(null);
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showInstallModal, setShowInstallModal] = useState(false);
+
+  // Customer Review submission popup modal
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [revName, setRevName] = useState('');
+  const [revRating, setRevRating] = useState(5);
+  const [revDate, setRevDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [revCategory, setRevCategory] = useState(
+    `${SERVICE_CATEGORIES[0].code}. ${SERVICE_CATEGORIES[0].labelEn}`,
+  );
+  const [revText, setRevText] = useState('');
+  const [revConsent, setRevConsent] = useState(false);
+  const [revSubmitting, setRevSubmitting] = useState(false);
+  const [revError, setRevError] = useState('');
+  const [revSubmitted, setRevSubmitted] = useState(false);
+
+  const openCustomerReviewModal = useCallback(() => {
+    setRevError('');
+    setRevSubmitted(false);
+    setRevDate(new Date().toISOString().slice(0, 10));
+    setShowReviewModal(true);
+  }, []);
+
+  const handleSubmitCustomerReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRevError('');
+    if (revName.trim().length < 2) {
+      setRevError(
+        isUr
+          ? 'براہِ کرم اپنا نام درج کریں (کم از کم 2 حروف)۔'
+          : 'Please enter your display name (at least 2 characters).',
+      );
+      return;
+    }
+    if (revText.trim().length < 10) {
+      setRevError(
+        isUr
+          ? 'براہِ کرم اپنی رائے میں کم از کم 10 حروف لکھیں۔'
+          : 'Please write at least 10 characters in your review.',
+      );
+      return;
+    }
+    if (!revConsent) {
+      setRevError(
+        isUr
+          ? 'براہِ کرم تصدیق کریں کہ یہ آپ کی حقیقی رائے ہے اور منظوری کے بعد شائع کی جا سکتی ہے۔'
+          : 'Please confirm this is genuine feedback approved for public display after Admin review.',
+      );
+      return;
+    }
+    setRevSubmitting(true);
+    try {
+      await submitPublicCustomerReview({
+        displayName: revName.trim(),
+        rating: revRating,
+        reviewDate: revDate || new Date().toISOString().slice(0, 10),
+        serviceCategory: revCategory.trim() || 'Basic Grave Cleaning',
+        reviewText: revText.trim(),
+      });
+      setRevSubmitted(true);
+      setRevName('');
+      setRevRating(5);
+      setRevCategory(`${SERVICE_CATEGORIES[0].code}. ${SERVICE_CATEGORIES[0].labelEn}`);
+      setRevText('');
+      setRevConsent(false);
+    } catch (err) {
+      setRevError(
+        err instanceof Error && err.message
+          ? err.message
+          : isUr
+            ? 'رائے محفوظ نہیں ہو سکی۔ براہِ کرم دوبارہ کوشش کریں۔'
+            : 'Could not submit your review right now. Please try again.',
+      );
+    } finally {
+      setRevSubmitting(false);
+    }
+  };
   const [copiedAppLink, setCopiedAppLink] = useState(false);
 
   const handleDownloadMobileApp = useCallback(async () => {
@@ -1851,18 +1929,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* SECTION G: CUSTOMER REVIEWS (GENUINE ADMIN-APPROVED ONLY) */}
         <section id="reviews" className="scroll-mt-20 border-b border-[#E6DFD1] bg-[#F7F5EF] py-16 sm:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[#65716B]">
-                {isUr ? 'مصدقہ خاندانی تاثرات' : 'Verified Family Feedback'}
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-bold text-[#183F32] sm:text-4xl">
-                {isUr ? 'صارفین کی آراء' : 'Customer Reviews'}
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#414B47] sm:text-base">
-                {isUr
-                  ? 'یہاں شائع ہونے والی ہر رائے حقیقی صارف کی جانب سے ہے اور ایڈمن ٹیم کی منظوری کے بعد دکھائی جاتی ہے۔'
-                  : 'Every review published here is submitted by a genuine family member and approved by our administration team before public display.'}
-              </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-2xl">
+                <p className="text-sm font-medium text-[#65716B]">
+                  {isUr ? 'مصدقہ خاندانی تاثرات' : 'Verified Family Feedback'}
+                </p>
+                <h2 className="mt-2 font-display text-3xl font-bold text-[#183F32] sm:text-4xl">
+                  {isUr ? 'صارفین کی آراء' : 'Customer Reviews'}
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-[#414B47] sm:text-base">
+                  {isUr
+                    ? 'یہاں شائع ہونے والی ہر رائے حقیقی صارف کی جانب سے ہے اور ایڈمن ٹیم کی منظوری کے بعد دکھائی جاتی ہے۔'
+                    : 'Every review published here is submitted by a genuine family member and approved by our administration team before public display.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCustomerReviewModal}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-[#183F32] px-5 text-sm font-semibold text-[#F7F5EF] shadow-xs transition-colors hover:bg-[#112D23] sm:self-auto"
+              >
+                <MessageSquareQuote className="h-4 w-4" />
+                <span>{isUr ? 'اپنی رائے دیں' : "Customer's Review"}</span>
+              </button>
             </div>
 
             {reviews.length === 0 ? (
@@ -2950,6 +3038,216 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 {isUr ? 'کسٹمر ایپ کھولیں' : 'Open Customer App'}
               </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Customer's Review Submission Popup Modal */}
+      {showReviewModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/55 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="customer-review-modal-title"
+          onClick={() => {
+            if (!revSubmitting) setShowReviewModal(false);
+          }}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 px-6 pt-5 pb-3">
+              <div>
+                <h3
+                  id="customer-review-modal-title"
+                  className="flex items-center gap-2 text-base font-bold text-[#183F32]"
+                >
+                  <MessageSquareQuote className="h-4 w-4 shrink-0" />
+                  <span>
+                    {isUr ? 'صارف کی رائے جمع کروائیں' : "Submit Customer's Review"}
+                  </span>
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#65716B]">
+                  {isUr
+                    ? 'صرف اپنا حقیقی تجربہ تحریر کریں۔ آپ کی رائے ایڈمن کی منظوری کے بعد اس صفحے پر شائع ہو گی۔'
+                    : 'Only share genuine feedback from your Grave Care experience. Your review will be sent to Admin and published live after approval.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close review modal"
+                disabled={revSubmitting}
+                onClick={() => setShowReviewModal(false)}
+                className="rounded-lg p-1 text-[#65716B] transition-colors hover:bg-[#F7F5EF] hover:text-[#183F32]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+              {revSubmitted ? (
+                <div className="space-y-4 rounded-xl border border-emerald-200 bg-[#F7F5EF] p-5 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#183F32] text-[#F7F5EF]">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h4 className="text-sm font-bold text-[#183F32]">
+                      {isUr ? 'شکریہ! آپ کی رائے محفوظ ہو گئی ہے' : 'Thank You! Review Submitted'}
+                    </h4>
+                    <p className="text-xs leading-relaxed text-[#414B47]">
+                      {isUr
+                        ? 'آپ کی رائے ڈیٹا بیس میں محفوظ کر دی گئی ہے اور ایڈمن کو منظوری کا نوٹیفکیشن بھیج دیا گیا ہے۔ منظوری کے بعد یہ لائیو ہو جائے گی۔'
+                        : 'Your review has been saved and sent to the Admin team for approval. Once approved, it will appear live in the Customer Reviews section.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowReviewModal(false)}
+                    className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#183F32] text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23]"
+                  >
+                    {isUr ? 'بند کریں' : 'Close'}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitCustomerReview} className="space-y-3.5 pt-1">
+                  {revError ? (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                      {revError}
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#65716B]">
+                      {isUr ? 'منظور شدہ نام *' : 'Approved Display Name *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      value={revName}
+                      onChange={(e) => setRevName(e.target.value)}
+                      placeholder="e.g., S. Ahmed (London, UK)"
+                      className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-white px-3 text-sm text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:outline-none focus:ring-2 focus:ring-[#183F32]/15"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#65716B]">
+                        {isUr ? 'اسٹار ریٹنگ (1–5)' : 'Star Rating (1–5)'}
+                      </label>
+                      <select
+                        value={revRating}
+                        onChange={(e) => setRevRating(Number(e.target.value))}
+                        className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-white px-3 text-sm text-[#1F2623] focus:border-[#183F32] focus:outline-none focus:ring-2 focus:ring-[#183F32]/15"
+                      >
+                        {[5, 4, 3, 2, 1].map((r) => (
+                          <option key={r} value={r}>
+                            {isUr ? `${r} اسٹار` : `${r} Star${r > 1 ? 's' : ''}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#65716B]">
+                        {isUr ? 'رائے کی تاریخ' : 'Review Date'}
+                      </label>
+                      <input
+                        type="date"
+                        value={revDate}
+                        onChange={(e) => setRevDate(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-white px-3 text-sm text-[#1F2623] focus:border-[#183F32] focus:outline-none focus:ring-2 focus:ring-[#183F32]/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#65716B]">
+                      {isUr ? 'سروس کی قسم' : 'Service Category'}
+                    </label>
+                    <select
+                      value={revCategory}
+                      onChange={(e) => setRevCategory(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-white px-3 text-sm text-[#1F2623] focus:border-[#183F32] focus:outline-none focus:ring-2 focus:ring-[#183F32]/15"
+                    >
+                      {SERVICE_CATEGORIES.map((cat) => {
+                        const val = `${cat.code}. ${cat.labelEn}`;
+                        return (
+                          <option key={cat.id} value={val}>
+                            {isUr ? `${cat.code}. ${cat.labelUr}` : val}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div>
+                    <div className="mb-1 flex items-center justify-between">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-[#65716B]">
+                        {isUr ? 'رائے تحریر کریں *' : 'Review Text *'}
+                      </label>
+                      <span className="text-[11px] text-[#65716B] tabular-nums">
+                        {revText.trim().length}/800
+                      </span>
+                    </div>
+                    <textarea
+                      required
+                      rows={4}
+                      minLength={10}
+                      maxLength={800}
+                      value={revText}
+                      onChange={(e) => setRevText(e.target.value)}
+                      placeholder={
+                        isUr
+                          ? 'اپنی حقیقی رائے تحریر کریں (کم از کم 10 حروف)...'
+                          : 'Verified customer review text (minimum 10 characters)...'
+                      }
+                      className="w-full rounded-xl border border-[#E6DFD1] bg-white p-3 text-sm text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:outline-none focus:ring-2 focus:ring-[#183F32]/15"
+                    />
+                  </div>
+
+                  <div className="space-y-2 rounded-xl bg-[#F7F5EF] p-3.5 text-xs">
+                    <label className="flex items-start gap-2.5 font-medium text-[#183F32]">
+                      <input
+                        type="checkbox"
+                        checked={revConsent}
+                        onChange={(e) => setRevConsent(e.target.checked)}
+                        className="mt-0.5 rounded border-[#D8C7A2] text-[#183F32]"
+                      />
+                      <span>
+                        {isUr
+                          ? 'میں تصدیق کرتا ہوں کہ یہ حقیقی رائے ہے اور ایڈمن کی منظوری کے بعد عوامی نمائش کے لیے منظور ہے۔'
+                          : 'I confirm this is genuine feedback & approve it for public display after Admin approval.'}
+                      </span>
+                    </label>
+                    <p className="pl-6 text-[11px] text-[#65716B]">
+                      {isUr
+                        ? 'نوٹ: آپ کی رائے ایڈمن کی منظوری تک زیرِ التواء رہے گی۔'
+                        : 'Note: New reviews stay pending until approved & published by Admin.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={revSubmitting}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#183F32] text-sm font-semibold text-[#F7F5EF] transition-colors hover:bg-[#112D23] disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>
+                      {revSubmitting
+                        ? isUr
+                          ? 'محفوظ ہو رہا ہے...'
+                          : 'Submitting...'
+                        : isUr
+                          ? 'رائے جمع کروائیں'
+                          : 'Submit Review'}
+                    </span>
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </div>

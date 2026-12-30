@@ -47,6 +47,7 @@ import {
   GraveRecord,
   PaymentRefundEntry,
   PaymentStatus,
+  PublicCustomerReview,
   ServicePriceHistoryEntry,
   SessionNotificationSummary,
   VerificationStatus,
@@ -239,6 +240,7 @@ export function subscribeAdminLiveUpdates(onRemoteChange: () => void): Unsubscri
     'payments',
     'supportTickets',
     'notifications',
+    'public_reviews',
   ];
   let timer: number | null = null;
   const trigger = () => {
@@ -314,6 +316,7 @@ export interface AdminDashboardSnapshot {
   notifications: AdminNotificationRecord[];
   announcements: AdminAnnouncement[];
   supportTickets: AdminSupportTicket[];
+  pendingReviews: PublicCustomerReview[];
   auditLogs: AdminAuditLog[];
   settings: AdminSettings;
 }
@@ -356,6 +359,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
     announcementsSnap,
     ticketsSnapA,
     ticketsSnapB,
+    reviewsSnap,
     auditSnap,
     settingsSnap,
   ] = await Promise.all([
@@ -377,6 +381,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
     safeGetDocs('announcements', 100),
     safeGetDocs('supportTickets', 200),
     safeGetDocs('support_tickets', 200),
+    safeGetDocs('public_reviews', 100),
     safeGetDocs('audit_logs', 200),
     getDoc(doc(db, 'admin_settings', 'global')).catch(() => null),
   ]);
@@ -933,6 +938,27 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
         .sort((a, b) => a.displayOrder - b.displayOrder)
     : [];
 
+  const pendingReviews: PublicCustomerReview[] = reviewsSnap
+    ? reviewsSnap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            displayName: String(data.displayName || 'Customer'),
+            rating: Math.min(5, Math.max(1, Number(data.rating) || 5)),
+            reviewText: String(data.reviewText || ''),
+            serviceCategory: String(data.serviceCategory || 'Grave Care'),
+            reviewDate: String(data.reviewDate || ''),
+            approvedForPublic: Boolean(data.approvedForPublic),
+            published: Boolean(data.published),
+            createdAt: formatDate(data.createdAt),
+            updatedAt: formatDate(data.updatedAt),
+          };
+        })
+        .filter((r) => !r.approvedForPublic || !r.published)
+        .sort((a, b) => b.reviewDate.localeCompare(a.reviewDate))
+    : [];
+
   return {
     users,
     customerConsents,
@@ -950,6 +976,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
     notifications,
     announcements,
     supportTickets,
+    pendingReviews,
     auditLogs,
     settings,
   };
