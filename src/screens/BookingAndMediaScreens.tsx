@@ -1189,6 +1189,14 @@ export function BookingAndMediaScreens({
             </div>
           </div>
 
+          {!customer.isDemo && (customer.accountStatus || 'pending') !== 'approved' ? (
+            <div className="rounded-xl border border-[#D8C7A2] bg-[#EFE8D8]/70 p-3 text-xs text-[#183F32]">
+              {lang === 'en'
+                ? 'Your account is pending admin approval. You will receive a message once approved and can then proceed to booking.'
+                : 'آپ کا اکاؤنٹ ایڈمن کی منظوری کا منتظر ہے۔ منظوری کے بعد آپ کو پیغام ملے گا اور آپ بکنگ مکمل کر سکیں گے۔'}
+            </div>
+          ) : null}
+
           <div className="flex gap-2.5 pt-2">
             <button
               type="button"
@@ -1199,7 +1207,10 @@ export function BookingAndMediaScreens({
             </button>
             <button
               type="button"
-              disabled={isHoldExpired}
+              disabled={
+                isHoldExpired ||
+                (!customer.isDemo && (customer.accountStatus || 'pending') !== 'approved')
+              }
               onClick={() => onNavigate({ name: 'payment' })}
               className="flex-1 h-11 rounded-xl bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23] disabled:opacity-45"
             >

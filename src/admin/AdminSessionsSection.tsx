@@ -1029,38 +1029,6 @@ export const AdminSessionsSection: React.FC<{
                       </span>
                     </span>
                   </label>
-
-                  <div className="rounded-lg border border-[#E6DFD1] p-2.5 space-y-2">
-                    <label className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={notifyConfig.sendWhatsapp}
-                        onChange={(e) =>
-                          setNotifyConfig((p) => ({ ...p, sendWhatsapp: e.target.checked }))
-                        }
-                        className="mt-0.5 rounded border-[#D8C7A2] text-[#183F32]"
-                      />
-                      <span>
-                        <span className="font-semibold text-[#1F2623]">
-                          WhatsApp Channel (Separately Configurable ·{' '}
-                          {reviewPreviewStats.whatsappEligible} consented)
-                        </span>
-                        <span className="block text-[11px] text-[#65716B]">
-                          Requires explicit customer WhatsApp consent and an approved WhatsApp Business template.
-                        </span>
-                      </span>
-                    </label>
-                    {notifyConfig.sendWhatsapp ? (
-                      <input
-                        value={notifyConfig.whatsappTemplate}
-                        onChange={(e) =>
-                          setNotifyConfig((p) => ({ ...p, whatsappTemplate: e.target.value }))
-                        }
-                        placeholder="Approved WhatsApp template name"
-                        className={ADMIN_INPUT_CLS}
-                      />
-                    ) : null}
-                  </div>
                 </div>
               </div>
 
@@ -1491,36 +1459,6 @@ export const AdminSessionsSection: React.FC<{
                       </p>
                     </div>
                   </label>
-
-                  <div className="rounded-xl border border-[#E6DFD1] p-3 space-y-2">
-                    <label className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={notifyConfig.sendWhatsapp}
-                        onChange={(e) =>
-                          setNotifyConfig((p) => ({ ...p, sendWhatsapp: e.target.checked }))
-                        }
-                        className="mt-0.5"
-                      />
-                      <div>
-                        <p className="font-semibold text-[#1F2623]">
-                          WhatsApp Channel ({stats.whatsappEligible} consented)
-                        </p>
-                        <p className="text-[11px] text-[#65716B]">
-                          Dispatches only to users with explicit WhatsApp opt-in using an approved template.
-                        </p>
-                      </div>
-                    </label>
-                    {notifyConfig.sendWhatsapp ? (
-                      <input
-                        value={notifyConfig.whatsappTemplate}
-                        onChange={(e) =>
-                          setNotifyConfig((p) => ({ ...p, whatsappTemplate: e.target.value }))
-                        }
-                        className={ADMIN_INPUT_CLS}
-                      />
-                    ) : null}
-                  </div>
                 </div>
               );
             })()}

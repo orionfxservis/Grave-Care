@@ -784,11 +784,10 @@ export function PreAuthScreens({
         </div>
 
         <div className="max-w-lg w-full mx-auto px-4">
-          <div className="grid grid-cols-3 gap-2 mb-3.5">
+          <div className="grid grid-cols-2 gap-2 mb-3.5">
             {[
               { n: 1, en: 'Account Details', ur: 'اکاؤنٹ تفصیلات' },
               { n: 2, en: 'Verify Email', ur: 'ای میل تصدیق' },
-              { n: 3, en: 'Mobile OTP', ur: 'موبائل او ٹی پی' },
             ].map((s) => (
               <div key={s.n} className="space-y-1">
                 <div className={`h-1 rounded-full ${s.n === 1 ? 'bg-[#183F32]' : 'bg-[#E6DFD1]'}`} />
@@ -1037,14 +1036,13 @@ export function PreAuthScreens({
     return (
       <div className="min-h-screen bg-[#F7F5EF] flex items-center justify-center p-5">
         <div className="max-w-md w-full bg-white rounded-2xl border border-[#E6DFD1] p-6 space-y-5">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {[
-              { n: 1, en: 'Account', ur: 'اکاؤنٹ' },
-              { n: 2, en: 'Email', ur: 'ای میل' },
-              { n: 3, en: 'Mobile OTP', ur: 'موبائل' },
+              { n: 1, en: 'Account Details', ur: 'اکاؤنٹ تفصیلات' },
+              { n: 2, en: 'Verify Email', ur: 'ای میل تصدیق' },
             ].map((s) => (
               <div key={s.n} className="space-y-1">
-                <div className={`h-1.5 rounded-full ${s.n <= 2 ? 'bg-[#183F32]' : 'bg-[#E6DFD1]'}`} />
+                <div className="h-1.5 rounded-full bg-[#183F32]" />
                 <p className={`text-[11px] truncate ${s.n === 2 ? 'font-semibold text-[#183F32]' : 'text-[#65716B]'}`}>
                   {s.n}. {lang === 'en' ? s.en : s.ur}
                 </p>
@@ -1069,12 +1067,16 @@ export function PreAuthScreens({
           <div className="rounded-xl bg-[#F7F5EF] p-4 text-xs text-[#414B47] space-y-1.5">
             <div className="flex items-center gap-2 font-semibold text-[#183F32]">
               <Info className="w-4 h-4 shrink-0" />
-              <span>{lang === 'en' ? 'Honest Verification Policy' : 'شفاف تصدیق کی پالیسی'}</span>
+              <span>
+                {lang === 'en'
+                  ? 'Email Verification & Admin Approval'
+                  : 'ای میل تصدیق اور ایڈمن منظوری'}
+              </span>
             </div>
             <p className="leading-relaxed">
               {lang === 'en'
-                ? 'Grave Care never marks an email address as verified without confirmation from Firebase Authentication. Open the verification email in your inbox, or sign in with Google for instant verified access.'
-                : 'گریو کیئر کبھی بھی فائربیس تصدیق کے بغیر کسی ای میل کو تصدیق شدہ ظاہر نہیں کرتا۔ اپنے ان باکس میں موجود لنک پر کلک کریں یا گوگل سے سائن ان کریں۔'}
+                ? 'Open the verification link in your email inbox (or continue with Google), then submit for Admin approval. Once approved, all messages and booking updates will appear in your in-app Notifications.'
+                : 'اپنے ان باکس میں موجود تصدیقی لنک کھولیں (یا گوگل سے جاری رکھیں) اور پھر ایڈمن کی منظوری کے لیے جمع کروائیں۔ منظوری اور بکنگ کے تمام پیغامات ایپ کے نوٹیفیکیشنز میں ملیں گے۔'}
             </p>
           </div>
 
@@ -1128,10 +1130,19 @@ export function PreAuthScreens({
             )}
             <button
               type="button"
-              onClick={() => onNavigate({ name: 'mobile_verification' })}
-              className="w-full h-11 rounded-xl border border-[#183F32] text-[#183F32] text-sm font-semibold hover:bg-[#EFE8D8]/60 transition-colors"
+              onClick={onProceedAfterVerification}
+              className={`w-full h-11 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${
+                isVerified
+                  ? 'bg-[#183F32] text-[#F7F5EF] hover:bg-[#112D23]'
+                  : 'border border-[#183F32] text-[#183F32] hover:bg-[#EFE8D8]/60'
+              }`}
             >
-              {lang === 'en' ? 'Continue to Mobile Verification' : 'موبائل تصدیق پر جائیں'}
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {lang === 'en'
+                  ? 'Submit for Admin Approval'
+                  : 'ایڈمن کی منظوری کے لیے جمع کروائیں'}
+              </span>
             </button>
           </div>
         </div>
@@ -1298,13 +1309,15 @@ export function PreAuthScreens({
             <div className="flex items-center gap-2 font-semibold text-[#183F32]">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>
-                {lang === 'en' ? 'Strict No-Fake-OTP Policy' : 'نقلی او ٹی پی کی ممانعت'}
+                {lang === 'en'
+                  ? 'Admin Approval Before Booking'
+                  : 'بکنگ سے پہلے ایڈمن کی منظوری'}
               </span>
             </div>
             <p className="leading-relaxed">
               {lang === 'en'
-                ? 'Grave Care uses real Firebase Phone Authentication for SMS verification. We never simulate fake OTP codes — your number remains marked Unverified until confirmed by live SMS.'
-                : 'گریو کیئر صرف حقیقی فائربیس ایس ایم ایس او ٹی پی استعمال کرتا ہے۔ ہم نقلی کوڈ استعمال نہیں کرتے، اس لیے لائیو تصدیق تک آپ کا نمبر غیر تصدیق شدہ رہے گا۔'}
+                ? 'After email and mobile OTP verification, your new account request is sent to the Admin team for approval. Once approved, you will receive a message that your account is successfully approved and ready to book.'
+                : 'ای میل اور موبائل او ٹی پی کی تصدیق کے بعد آپ کے نئے اکاؤنٹ کی درخواست منظوری کے لیے ایڈمن کو بھیجی جاتی ہے۔ منظوری کے بعد آپ کو پیغام ملے گا اور آپ بکنگ کر سکیں گے۔'}
             </p>
           </div>
 
@@ -1314,7 +1327,11 @@ export function PreAuthScreens({
             className="w-full h-12 rounded-xl bg-[#183F32] text-[#F7F5EF] text-sm font-semibold hover:bg-[#112D23] transition-colors flex items-center justify-center gap-2"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{lang === 'en' ? 'Continue to Home Dashboard' : 'ہوم ڈیش بورڈ پر جائیں'}</span>
+            <span>
+              {lang === 'en'
+                ? 'Submit for Admin Approval'
+                : 'ایڈمن کی منظوری کے لیے جمع کروائیں'}
+            </span>
           </button>
         </div>
       </div>

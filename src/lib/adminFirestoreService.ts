@@ -1024,11 +1024,10 @@ export async function reviewCustomerAccount(params: {
 
   const titles: Record<AccountStatus, { en: string; ur: string; bodyEn: string; bodyUr: string }> = {
     approved: {
-      en: 'Account Approved — Welcome to Grave Care',
-      ur: 'آپ کا اکاؤنٹ منظور ہو گیا ہے',
-      bodyEn:
-        'Your customer profile has been reviewed and approved by our administration team. You may now register graves and manage bookings.',
-      bodyUr: 'انتظامیہ نے آپ کا اکاؤنٹ منظور کر لیا ہے۔ اب آپ قبریں رجسٹر اور بکنگز کر سکتے ہیں۔',
+      en: 'Account Successfully Approved',
+      ur: 'آپ کا اکاؤنٹ کامیابی سے منظور ہو گیا ہے',
+      bodyEn: 'Your account has been successfully approved. Now you can make a booking.',
+      bodyUr: 'آپ کا اکاؤنٹ کامیابی سے منظور ہو گیا ہے، اب آپ بکنگ کر سکتے ہیں۔',
     },
     rejected: {
       en: 'Account Registration Rejected',

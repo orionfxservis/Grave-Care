@@ -134,6 +134,61 @@ export function HomeAndServicesScreens({
           </div>
         </section>
 
+        {/* Account Approval Status Banner (live customers) */}
+        {!customer.isDemo && (customer.accountStatus || 'pending') !== 'approved' ? (
+          <section
+            className={`rounded-xl border px-4 py-3 text-xs flex items-start gap-2.5 ${
+              customer.accountStatus === 'rejected' || customer.accountStatus === 'suspended'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-[#D8C7A2] bg-[#EFE8D8]/70 text-[#183F32]'
+            }`}
+          >
+            <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                {customer.accountStatus === 'rejected'
+                  ? lang === 'en'
+                    ? 'Account Registration Not Approved'
+                    : 'اکاؤنٹ رجسٹریشن منظور نہیں ہوئی'
+                  : customer.accountStatus === 'suspended'
+                    ? lang === 'en'
+                      ? 'Account Temporarily Suspended'
+                      : 'اکاؤنٹ عارضی طور پر معطل ہے'
+                    : customer.accountStatus === 'info_requested'
+                      ? lang === 'en'
+                        ? 'Additional Details Requested by Admin'
+                        : 'ایڈمن نے مزید معلومات طلب کی ہیں'
+                      : lang === 'en'
+                        ? 'Account Pending Admin Approval'
+                        : 'اکاؤنٹ ایڈمن کی منظوری کا منتظر ہے'}
+              </p>
+              <p className="leading-relaxed opacity-90">
+                {customer.accountStatusNote
+                  ? customer.accountStatusNote
+                  : lang === 'en'
+                    ? 'Your registration request has been submitted to Admin for review. Once approved, you will receive a message that your account is successfully approved and ready to make bookings.'
+                    : 'آپ کی رجسٹریشن درخواست ایڈمن کو جائزے کے لیے بھیج دی گئی ہے۔ منظوری کے بعد آپ کو پیغام ملے گا اور آپ بکنگ کر سکیں گے۔'}
+              </p>
+            </div>
+          </section>
+        ) : !customer.isDemo && customer.accountStatus === 'approved' && bookings.length === 0 ? (
+          <section className="rounded-xl border border-[#183F32]/25 bg-white px-4 py-3 text-xs flex items-start gap-2.5 text-[#183F32]">
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                {lang === 'en'
+                  ? 'Account Successfully Approved'
+                  : 'آپ کا اکاؤنٹ کامیابی سے منظور ہو گیا ہے'}
+              </p>
+              <p className="text-[#414B47]">
+                {lang === 'en'
+                  ? 'Your account has been successfully approved. Now you can make a booking.'
+                  : 'آپ کا اکاؤنٹ کامیابی سے منظور ہو گیا ہے، اب آپ بکنگ کر سکتے ہیں۔'}
+              </p>
+            </div>
+          </section>
+        ) : null}
+
         {/* Summary Strip: Registered Graves + Next Visiting Session (2-col on mobile) */}
         <section className="grid grid-cols-2 gap-3">
           <button

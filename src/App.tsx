@@ -623,6 +623,7 @@ function GraveCareApp() {
           role: 'customer',
           emailVerified: cred.user.emailVerified,
           mobileVerified: false,
+          accountStatus: 'pending',
           isDemo: false,
         };
         setPendingProfile(profile);
@@ -705,9 +706,14 @@ function GraveCareApp() {
       await auth.currentUser.reload();
       const verified = Boolean(auth.currentUser.emailVerified);
       if (verified) {
+        await auth.currentUser.getIdToken(true);
         const baseProfile = pendingProfile || customer;
         if (baseProfile && !baseProfile.isDemo) {
-          const updated: CustomerProfile = { ...baseProfile, emailVerified: true };
+          const updated: CustomerProfile = {
+            ...baseProfile,
+            emailVerified: true,
+            accountStatus: baseProfile.accountStatus || 'pending',
+          };
           setPendingProfile(updated);
           setCustomer(updated);
           await createCustomerProfile(updated).catch(() => {});
@@ -804,10 +810,16 @@ function GraveCareApp() {
         const uid = auth.currentUser.uid;
         const baseProfile = pendingProfile || customer;
         if (baseProfile && !baseProfile.isDemo) {
-          const updated: CustomerProfile = { ...baseProfile, mobileVerified: true };
+          const updated: CustomerProfile = {
+            ...baseProfile,
+            mobileVerified: true,
+            emailVerified: auth.currentUser.emailVerified || baseProfile.emailVerified,
+            accountStatus: baseProfile.accountStatus || 'pending',
+          };
           setPendingProfile(updated);
           setCustomer(updated);
           if (auth.currentUser.emailVerified) {
+            await createCustomerProfile(updated).catch(() => {});
             await markCustomerMobileVerifiedInFirestore(uid).catch(() => {});
           }
         }
@@ -844,9 +856,30 @@ function GraveCareApp() {
     [replaceRoot],
   );
 
-  const handleProceedAfterVerification = useCallback(() => {
+  const handleProceedAfterVerification = useCallback(async () => {
     if (pendingProfile && pendingProfile.isDemo) {
       enterDemoMode(pendingProfile);
+      return;
+    }
+    const activeProfile = pendingProfile || customer;
+    if (auth.currentUser && activeProfile && !activeProfile.isDemo) {
+      try {
+        await auth.currentUser.reload();
+        if (auth.currentUser.emailVerified) {
+          await auth.currentUser.getIdToken(true);
+          const readyProfile: CustomerProfile = {
+            ...activeProfile,
+            emailVerified: true,
+            accountStatus: activeProfile.accountStatus || 'pending',
+          };
+          await createCustomerProfile(readyProfile).catch(() => {});
+          setPendingProfile(readyProfile);
+          setCustomer(readyProfile);
+        }
+      } catch {
+        // Keep local state intact and let user see status on dashboard
+      }
+      replaceRoot({ name: 'home' });
     } else if (customer) {
       replaceRoot({ name: 'home' });
     } else {
@@ -937,8 +970,17 @@ function GraveCareApp() {
         year: 'numeric',
       });
       let bookingId = `bk-${Date.now()}`;
-      if (customer && !customer.isDemo && auth.currentUser?.emailVerified) {
-        bookingId = await createBookingInFirestore(bookingInput, customer.fullName);
+      if (customer && !customer.isDemo) {
+        if ((customer.accountStatus || 'pending') !== 'approved') {
+          throw new Error(
+            lang === 'en'
+              ? 'Your account is awaiting admin approval. You will receive a message once approved and can then make a booking.'
+              : 'آپ کا اکاؤنٹ ایڈمن کی منظوری کا منتظر ہے۔ منظوری کے بعد آپ کو پیغام ملے گا اور آپ بکنگ کر سکیں گے۔',
+          );
+        }
+        if (auth.currentUser?.emailVerified) {
+          bookingId = await createBookingInFirestore(bookingInput, customer.fullName);
+        }
       }
       const created: BookingRecord = {
         ...bookingInput,
@@ -987,7 +1029,7 @@ function GraveCareApp() {
       }
       return created;
     },
-    [customer],
+    [customer, lang],
   );
 
   const handleCancelBooking = useCallback(

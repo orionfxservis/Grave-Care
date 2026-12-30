@@ -144,7 +144,7 @@ export const AdminNotificationsSection: React.FC<{
           <p className="mt-1 text-2xl font-bold text-[#183F32] tabular-nums">{deliveryStats.read}</p>
         </div>
         <div className="rounded-2xl border border-[#E6DFD1] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase text-[#65716B]">Queued (WhatsApp)</p>
+          <p className="text-[11px] font-semibold uppercase text-[#65716B]">Queued</p>
           <p className="mt-1 text-2xl font-bold text-amber-800 tabular-nums">{deliveryStats.queued}</p>
         </div>
         <div className="rounded-2xl border border-[#E6DFD1] bg-white p-4">
@@ -241,12 +241,11 @@ export const AdminNotificationsSection: React.FC<{
               <label className={ADMIN_LABEL_CLS}>Channel</label>
               <select
                 value={channel}
-                onChange={(e) => setChannel(e.target.value as 'in_app' | 'push' | 'whatsapp')}
+                onChange={(e) => setChannel(e.target.value as 'in_app' | 'push')}
                 className={ADMIN_INPUT_CLS}
               >
-                <option value="in_app">In-App Alert</option>
+                <option value="in_app">In-App Notification</option>
                 <option value="push">Push Notification</option>
-                <option value="whatsapp">WhatsApp Update</option>
               </select>
             </div>
             <div>
