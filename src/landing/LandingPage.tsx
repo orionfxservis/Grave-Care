@@ -704,95 +704,173 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     <div dir={isUr ? 'rtl' : 'ltr'} className="min-h-screen bg-[#F7F5EF] text-[#414B47]">
       {/* Sticky Navigation Header */}
       <header className="sticky top-0 z-40 border-b border-[#E6DFD1] bg-[#F7F5EF]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <a
-            href="#home"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollToSection('home');
-            }}
-            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
-          >
-            <BrandEmblem size={42} />
-            <span className="font-display text-2xl font-bold tracking-tight text-[#183F32]">
-              {isUr ? 'گریو کیئر' : 'Grave Care'}
-            </span>
-          </a>
-
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-3.5 2xl:gap-5 xl:flex"
-          >
-            {NAV_LINKS.map((link) => (
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {/* Mobile Two-Line Header */}
+          <div className="flex flex-col gap-2 py-2 md:hidden">
+            <div className="flex items-center justify-between gap-2">
               <a
-                key={link.id}
-                href={`#${link.id}`}
+                href="#home"
                 onClick={(e) => {
                   e.preventDefault();
-                  scrollToSection(link.id);
+                  scrollToSection('home');
                 }}
-                className="whitespace-nowrap shrink-0 text-[13px] 2xl:text-sm font-medium text-[#414B47] transition-colors hover:text-[#183F32] hover:underline hover:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
+                className="flex shrink-0 items-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
               >
-                {isUr ? link.labelUr : link.label}
+                <BrandEmblem size={36} />
+                <span className="font-display text-xl font-bold tracking-tight text-[#183F32]">
+                  {isUr ? 'گریو کیئر' : 'Grave Care'}
+                </span>
               </a>
-            ))}
-          </nav>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {/* Always-Visible EN | اردو Language Toggle */}
-            <div
-              role="group"
-              aria-label="Language switcher"
-              className="inline-flex h-9 items-center rounded-xl border border-[#D8C7A2] bg-white p-0.5 text-xs font-semibold shrink-0"
-            >
-              <Globe className="mx-1.5 hidden h-3.5 w-3.5 text-[#183F32] sm:block" />
-              <button
-                type="button"
-                onClick={() => handleSetLang('en')}
-                aria-pressed={lang === 'en'}
-                className={`h-8 rounded-lg px-2.5 transition-colors whitespace-nowrap ${
-                  lang === 'en'
-                    ? 'bg-[#183F32] text-[#F7F5EF]'
-                    : 'text-[#414B47] hover:text-[#183F32]'
-                }`}
+              <div
+                role="group"
+                aria-label="Language switcher"
+                className="inline-flex h-9 shrink-0 items-center rounded-xl border border-[#D8C7A2] bg-white p-0.5 text-xs font-semibold"
               >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetLang('ur')}
-                aria-pressed={lang === 'ur'}
-                className={`h-8 rounded-lg px-2.5 transition-colors whitespace-nowrap ${
-                  lang === 'ur'
-                    ? 'bg-[#183F32] text-[#F7F5EF]'
-                    : 'text-[#414B47] hover:text-[#183F32]'
-                }`}
-              >
-                اردو
-              </button>
+                <Globe className="mx-1.5 h-3.5 w-3.5 text-[#183F32]" />
+                <button
+                  type="button"
+                  onClick={() => handleSetLang('en')}
+                  aria-pressed={lang === 'en'}
+                  className={`h-8 whitespace-nowrap rounded-lg px-2.5 transition-colors ${
+                    lang === 'en'
+                      ? 'bg-[#183F32] text-[#F7F5EF]'
+                      : 'text-[#414B47] hover:text-[#183F32]'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetLang('ur')}
+                  aria-pressed={lang === 'ur'}
+                  className={`h-8 whitespace-nowrap rounded-lg px-2.5 transition-colors ${
+                    lang === 'ur'
+                      ? 'bg-[#183F32] text-[#F7F5EF]'
+                      : 'text-[#414B47] hover:text-[#183F32]'
+                  }`}
+                >
+                  اردو
+                </button>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void handleDownloadMobileApp()}
-              className="inline-flex min-h-10 max-w-[200px] sm:max-w-none items-center justify-center gap-1.5 rounded-xl bg-[#183F32] px-3 py-1.5 sm:px-3.5 text-center text-[11px] sm:text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2 xl:max-w-[215px] 2xl:max-w-none 2xl:whitespace-nowrap"
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownloadMobileApp()}
+                className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#183F32] px-3 py-1.5 text-center text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {isUr
+                    ? 'لاگ ان / رجسٹر کے لیے موبائل ایپ ڈاؤن لوڈ کریں'
+                    : 'For Login / Register download Mobile App'}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle navigation menu"
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E6DFD1] bg-white text-[#183F32]"
+              >
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Tablet / Desktop Single-Line Header */}
+          <div className="hidden h-16 items-center justify-between gap-4 md:flex">
+            <a
+              href="#home"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('home');
+              }}
+              className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32]"
             >
-              <Download className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {isUr
-                  ? 'لاگ ان / رجسٹر کے لیے موبائل ایپ ڈاؤن لوڈ کریں'
-                  : 'For Login / Register download Mobile App'}
+              <BrandEmblem size={42} />
+              <span className="font-display text-2xl font-bold tracking-tight text-[#183F32]">
+                {isUr ? 'گریو کیئر' : 'Grave Care'}
               </span>
-            </button>
-            <button
-              type="button"
-              aria-label="Toggle navigation menu"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E6DFD1] bg-white text-[#183F32] xl:hidden"
+            </a>
+
+            <nav
+              aria-label="Primary navigation"
+              className="hidden items-center gap-3.5 xl:flex 2xl:gap-5"
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.id}
+                  href={`#${link.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToSection(link.id);
+                  }}
+                  className="shrink-0 whitespace-nowrap text-[13px] font-medium text-[#414B47] transition-colors hover:text-[#183F32] hover:underline hover:underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] 2xl:text-sm"
+                >
+                  {isUr ? link.labelUr : link.label}
+                </a>
+              ))}
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              {/* Always-Visible EN | اردو Language Toggle */}
+              <div
+                role="group"
+                aria-label="Language switcher"
+                className="inline-flex h-9 shrink-0 items-center rounded-xl border border-[#D8C7A2] bg-white p-0.5 text-xs font-semibold"
+              >
+                <Globe className="mx-1.5 hidden h-3.5 w-3.5 text-[#183F32] sm:block" />
+                <button
+                  type="button"
+                  onClick={() => handleSetLang('en')}
+                  aria-pressed={lang === 'en'}
+                  className={`h-8 whitespace-nowrap rounded-lg px-2.5 transition-colors ${
+                    lang === 'en'
+                      ? 'bg-[#183F32] text-[#F7F5EF]'
+                      : 'text-[#414B47] hover:text-[#183F32]'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetLang('ur')}
+                  aria-pressed={lang === 'ur'}
+                  className={`h-8 whitespace-nowrap rounded-lg px-2.5 transition-colors ${
+                    lang === 'ur'
+                      ? 'bg-[#183F32] text-[#F7F5EF]'
+                      : 'text-[#414B47] hover:text-[#183F32]'
+                  }`}
+                >
+                  اردو
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleDownloadMobileApp()}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#183F32] px-3.5 py-1.5 text-center text-xs font-semibold leading-tight text-[#F7F5EF] transition-colors hover:bg-[#112D23] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#183F32] focus-visible:ring-offset-2 xl:max-w-[215px] 2xl:max-w-none 2xl:whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {isUr
+                    ? 'لاگ ان / رجسٹر کے لیے موبائل ایپ ڈاؤن لوڈ کریں'
+                    : 'For Login / Register download Mobile App'}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle navigation menu"
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E6DFD1] bg-white text-[#183F32] xl:hidden"
+              >
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
           </div>
         </div>
 
