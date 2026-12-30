@@ -326,6 +326,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   // Interactive modals
   const [activeMedia, setActiveMedia] = useState<PublicWorkProgressItem | null>(null);
   const [activeSession, setActiveSession] = useState<VisitingSession | null>(null);
+  useEffect(() => {
+    if (!activeSession) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [activeSession]);
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
   const [bookingNotice, setBookingNotice] = useState<{
     title: string;
@@ -2687,13 +2695,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           onClick={() => setActiveSession(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[#E6DFD1] bg-white p-6 shadow-2xl"
+            className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-2xl sm:max-h-[85vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[#E6DFD1] pb-4">
-              <div>
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E6DFD1] px-5 py-4">
+              <div className="min-w-0">
                 <p className="text-xs text-[#65716B]">{activeSession.city}</p>
-                <h3 className="mt-0.5 font-display text-2xl font-bold text-[#183F32]">
+                <h3 className="mt-0.5 font-display text-xl font-bold text-[#183F32] sm:text-2xl">
                   {activeSession.cemeteryName}
                 </h3>
               </div>
@@ -2701,13 +2709,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 type="button"
                 aria-label="Close session details"
                 onClick={() => setActiveSession(null)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E6DFD1] text-[#414B47] hover:bg-[#F7F5EF]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E6DFD1] text-[#414B47] hover:bg-[#F7F5EF]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3 text-sm text-[#414B47]">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4 text-sm text-[#414B47]">
               <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#F7F5EF] p-3.5 text-xs">
                 <div>
                   <p className="text-[#65716B]">Visiting Date</p>
@@ -2771,7 +2779,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               ) : null}
             </div>
 
-            <div className="mt-6 flex justify-end gap-2.5">
+            <div className="flex shrink-0 justify-end gap-2.5 border-t border-[#E6DFD1] bg-white px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setActiveSession(null)}
