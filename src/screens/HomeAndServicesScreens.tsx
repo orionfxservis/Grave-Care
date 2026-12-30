@@ -106,31 +106,43 @@ export function HomeAndServicesScreens({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'customer_registration' })}
-                className="col-span-2 sm:col-span-1 h-9 px-3.5 rounded-lg bg-white text-[#183F32] text-xs font-semibold hover:bg-[#F7F5EF] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5"
-              >
-                <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>{lang === 'en' ? 'Customer Registration' : 'کسٹمر رجسٹریشن'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'visiting_sessions' })}
-                className="h-9 px-3.5 rounded-lg bg-[#D8C7A2] text-[#183F32] text-xs font-semibold hover:bg-[#E6D8B9] transition-colors whitespace-nowrap"
-              >
-                {t(lang, 'bookAService')}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'grave_registration', initialStep: 1 })}
-                className="h-9 px-3.5 rounded-lg bg-white/10 border border-white/20 text-[#F7F5EF] text-xs font-semibold hover:bg-white/20 transition-colors whitespace-nowrap flex items-center justify-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>{t(lang, 'addNewGrave')}</span>
-              </button>
-            </div>
+            {(() => {
+              const needsCustomerRegistration =
+                !customer.isDemo &&
+                customer.accountStatus !== 'approved' &&
+                (!customer.emailVerified ||
+                  !customer.mobileNumber?.trim() ||
+                  !customer.whatsappNumber?.trim());
+              return (
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+                  {needsCustomerRegistration && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate({ name: 'customer_registration' })}
+                      className="col-span-2 sm:col-span-1 h-9 px-3.5 rounded-lg bg-white text-[#183F32] text-xs font-semibold hover:bg-[#F7F5EF] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>{lang === 'en' ? 'Customer Registration' : 'کسٹمر رجسٹریشن'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ name: 'visiting_sessions' })}
+                    className="h-9 px-3.5 rounded-lg bg-[#D8C7A2] text-[#183F32] text-xs font-semibold hover:bg-[#E6D8B9] transition-colors whitespace-nowrap"
+                  >
+                    {t(lang, 'bookAService')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ name: 'grave_registration', initialStep: 1 })}
+                    className="h-9 px-3.5 rounded-lg bg-white/10 border border-white/20 text-[#F7F5EF] text-xs font-semibold hover:bg-white/20 transition-colors whitespace-nowrap flex items-center justify-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t(lang, 'addNewGrave')}</span>
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </section>
 
