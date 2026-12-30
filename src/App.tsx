@@ -696,8 +696,8 @@ function GraveCareApp() {
         if (msg.includes('operation-not-allowed') || msg.includes('configuration-not-found')) {
           setAuthError(
             lang === 'en'
-              ? 'Email/Password sign-in is not yet enabled in Firebase Console (only Google Sign-In is enabled by default). Use "Continue with Google" or "Explore with Demo Account".'
-              : 'فائربیس کنسول میں ای میل پاس ورڈ ابھی فعال نہیں ہے۔ براہِ کرم گوگل سے سائن ان کریں یا ڈیمو اکاؤنٹ استعمال کریں۔',
+              ? 'Email/Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google".'
+              : 'فائربیس کنسول میں ای میل پاس ورڈ ابھی فعال نہیں ہے۔ براہِ کرم گوگل سے سائن ان کریں۔',
           );
         } else {
           setAuthError(

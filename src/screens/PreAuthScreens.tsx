@@ -417,25 +417,13 @@ export function PreAuthScreens({
                         <NextArrow className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => finishOnboarding({ name: 'login' })}
-                        className="h-9 rounded-lg border border-[#183F32] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8]/60 transition-colors"
-                      >
-                        {t(lang, 'login')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.localStorage.setItem('grave_care_seen_onboarding', '1');
-                          onEnterDemoMode();
-                        }}
-                        className="h-9 rounded-lg bg-[#EFE8D8] text-[#183F32] text-xs font-semibold hover:bg-[#E6DFD1] transition-colors"
-                      >
-                        {lang === 'en' ? 'Try Demo' : 'ڈیمو دیکھیں'}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => finishOnboarding({ name: 'login' })}
+                      className="w-full h-9 rounded-lg border border-[#183F32] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8]/60 transition-colors"
+                    >
+                      {t(lang, 'login')}
+                    </button>
                   </div>
                 )}
               </div>
@@ -544,14 +532,6 @@ export function PreAuthScreens({
                   {t(lang, 'register')}
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={onEnterDemoMode}
-                className="w-full h-11 rounded-xl bg-[#EFE8D8] text-[#183F32] text-sm font-semibold hover:bg-[#E6DFD1] transition-colors"
-              >
-                {t(lang, 'continueDemo')}
-              </button>
 
               <div className="flex items-center justify-center pt-1">
                 <button
@@ -707,13 +687,6 @@ export function PreAuthScreens({
             </form>
 
             <div className="pt-2 border-t border-[#E6DFD1] flex flex-col gap-2 text-center">
-              <button
-                type="button"
-                onClick={onEnterDemoMode}
-                className="text-xs font-semibold text-[#183F32] hover:underline"
-              >
-                {t(lang, 'continueDemo')}
-              </button>
               <p className="text-xs text-[#65716B]">
                 {lang === 'en' ? 'New to Grave Care?' : 'کیا آپ کا اکاؤنٹ نہیں ہے؟'}{' '}
                 <button
