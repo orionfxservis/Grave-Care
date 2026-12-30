@@ -41,6 +41,7 @@ import { auth, googleProvider } from '../lib/firebase';
 import {
   AdminDashboardSnapshot,
   checkIsAdminAccount,
+  deleteRejectedCustomerAccount,
   fetchAllAdminData,
   isAuthorizedAdminEmail,
   reviewCustomerAccount,
@@ -380,6 +381,20 @@ export const AdminApp: React.FC<{
     note: string,
   ) => {
     if (!requireAdminOrPrompt() || !authUser) return;
+    if (status === 'rejected') {
+      await deleteRejectedCustomerAccount({
+        user,
+        note,
+        adminUid: authUser.uid,
+        adminEmail: authUser.email || '',
+      });
+      if (selectedUser?.uid === user.uid) {
+        setSelectedUser(null);
+      }
+      await refreshData();
+      showToast(`Customer account "${user.fullName}" rejected and deleted from the database.`);
+      return;
+    }
     await reviewCustomerAccount({
       user,
       newStatus: status,
@@ -957,6 +972,28 @@ export const AdminApp: React.FC<{
                         {pendingUsersCount}
                       </span>
                     </button>
+                    {snapshot.users
+                      .filter((u) => (u.accountStatus || 'pending') === 'pending')
+                      .slice(0, 3)
+                      .map((u) => (
+                        <button
+                          key={`pending-alert-${u.uid}`}
+                          type="button"
+                          onClick={() => {
+                            setSelectedUser(u);
+                            setActiveSection('users');
+                            setNotifPopoverOpen(false);
+                          }}
+                          className="flex w-full flex-col gap-0.5 bg-amber-50/40 px-4 py-2 text-left hover:bg-amber-50"
+                        >
+                          <span className="font-semibold text-[#183F32] truncate">
+                            {u.fullName}
+                          </span>
+                          <span className="text-[11px] text-[#65716B] truncate">
+                            {u.email} · {u.emailVerified ? 'Email Verified' : 'Email Pending'}
+                          </span>
+                        </button>
+                      ))}
                     <button
                       type="button"
                       onClick={() => {

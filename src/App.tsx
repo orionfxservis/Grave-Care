@@ -34,6 +34,7 @@ import {
   markNotificationReadInFirestore,
   rescheduleBookingInFirestore,
   saveCustomerConsentInFirestore,
+  submitAccountApprovalNotification,
   submitSupportTicketInFirestore,
   subscribeActiveAnnouncements,
   subscribeActiveCemeteries,
@@ -384,6 +385,7 @@ function GraveCareApp() {
           isDemo: false,
         };
         await createCustomerProfile(profile).catch(() => {});
+        await submitAccountApprovalNotification(profile);
         if (emailVerified) {
           clearPendingProfileFromStorage(uid);
         }
@@ -755,6 +757,7 @@ function GraveCareApp() {
         };
         writePendingProfileToStorage(profile);
         await createCustomerProfile(profile).catch(() => {});
+        await submitAccountApprovalNotification(profile);
         setPendingProfile(profile);
         setCustomer(profile);
         navigate({ name: 'email_verification' });
@@ -818,14 +821,37 @@ function GraveCareApp() {
         : 'لائیو ای میل تصدیق کے لیے فائربیس اکاؤنٹ میں سائن ان ہونا ضروری ہے۔';
     }
     try {
+      await auth.currentUser.reload();
+      if (auth.currentUser.emailVerified) {
+        await auth.currentUser.getIdToken(true);
+        const uid = auth.currentUser.uid;
+        await markCustomerEmailVerifiedInFirestore(uid).catch(() => {});
+        setCustomer((prev) => (prev ? { ...prev, emailVerified: true } : prev));
+        setPendingProfile((prev) => (prev ? { ...prev, emailVerified: true } : prev));
+        return lang === 'en'
+          ? 'Your email address is already verified!'
+          : 'آپ کا ای میل ایڈریس پہلے ہی تصدیق شدہ ہے!';
+      }
       await sendEmailVerification(auth.currentUser);
+      const emailAddr = auth.currentUser.email || 'your email';
       return lang === 'en'
-        ? `Verification link sent to ${auth.currentUser.email || 'your email'}.`
-        : `${auth.currentUser.email || 'آپ کے ای میل'} پر تصدیقی لنک بھیج دیا گیا ہے۔`;
-    } catch {
+        ? `Verification link sent to ${emailAddr} from noreply@organic-surface-k4flp.firebaseapp.com. Check Inbox, Spam/Junk, and Promotions, open the link, then tap Check Status.`
+        : `${emailAddr} پر تصدیقی لنک بھیج دیا گیا ہے۔ براہِ کرم ان باکس اور اسپام / جنک فولڈر چیک کریں، لنک کھولیں اور پھر اسٹیٹس چیک کریں۔`;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('too-many-requests')) {
+        return lang === 'en'
+          ? 'Too many email requests. Please wait 2–3 minutes and check your Spam/Junk folder before resending.'
+          : 'بہت زیادہ درخواستیں بھیجی گئیں۔ براہِ کرم 2 سے 3 منٹ انتظار کریں اور اسپام فولڈر چیک کریں۔';
+      }
+      if (msg.includes('network-request-failed')) {
+        return lang === 'en'
+          ? 'Network error while sending email. Check your internet connection and try again.'
+          : 'انٹرنیٹ کنکشن کا مسئلہ ہے، دوبارہ کوشش کریں۔';
+      }
       return lang === 'en'
-        ? 'Could not resend verification email right now. Please wait a minute and try again.'
-        : 'اس وقت تصدیقی ای میل دوبارہ نہیں بھیجی جا سکی۔ براہِ کرم تھوڑی دیر بعد کوشش کریں۔';
+        ? `Could not resend verification email: ${msg || 'Please wait a minute and try again.'}`
+        : `اس وقت تصدیقی ای میل دوبارہ نہیں بھیجی جا سکی۔ ${msg}`;
     }
   }, [lang]);
 
@@ -1058,7 +1084,8 @@ function GraveCareApp() {
           accountStatus: activeProfile.accountStatus || 'pending',
         };
         await createCustomerProfile(readyProfile)
-          .then(() => {
+          .then(async () => {
+            await submitAccountApprovalNotification(readyProfile);
             if (isEmailVerified) {
               clearPendingProfileFromStorage(auth.currentUser!.uid);
             }
@@ -1411,7 +1438,14 @@ function GraveCareApp() {
       setLang(updates.preferredLanguage);
       if (!customer.isDemo && auth.currentUser) {
         await updateProfile(auth.currentUser, { displayName: updates.fullName }).catch(() => {});
-        await createCustomerProfile(merged).catch(() => {});
+        const syncedProfile: CustomerProfile = {
+          ...merged,
+          email: (auth.currentUser.email || merged.email).toLowerCase(),
+          emailVerified: Boolean(auth.currentUser.emailVerified),
+          mobileVerified: Boolean(merged.mobileVerified),
+        };
+        await createCustomerProfile(syncedProfile);
+        await submitAccountApprovalNotification(syncedProfile);
       }
     },
     [customer],

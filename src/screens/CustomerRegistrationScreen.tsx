@@ -59,9 +59,11 @@ export function CustomerRegistrationScreen({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   // Email & Mobile OTP live verification feedback
   const [emailNotice, setEmailNotice] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
@@ -80,6 +82,7 @@ export function CustomerRegistrationScreen({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveNotice('');
+    setSaveError('');
     const nextErrors: Record<string, string> = {};
     if (fullName.trim().length < 2) {
       nextErrors.fullName =
@@ -117,9 +120,23 @@ export function CustomerRegistrationScreen({
       });
       setSaveNotice(
         lang === 'en'
-          ? 'Customer registration details saved to your account record.'
-          : 'کسٹمر رجسٹریشن کی تفصیلات آپ کے اکاؤنٹ ریکارڈ میں محفوظ ہو گئی ہیں۔',
+          ? 'Customer registration details saved and sent to Admin for account approval.'
+          : 'کسٹمر رجسٹریشن کی تفصیلات محفوظ ہو گئیں اور منظوری کے لیے ایڈمن کو بھیج دی گئیں۔',
       );
+    } catch (err) {
+      let readable =
+        lang === 'en'
+          ? 'Could not save to cloud database. Please check your connection and try again.'
+          : 'ڈیٹا بیس میں محفوظ نہ ہو سکا۔ براہِ کرم انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔';
+      if (err instanceof Error && err.message) {
+        try {
+          const parsed = JSON.parse(err.message) as { error?: string };
+          if (parsed?.error) readable = parsed.error;
+        } catch {
+          readable = err.message;
+        }
+      }
+      setSaveError(readable);
     } finally {
       setSaving(false);
     }
@@ -501,6 +518,12 @@ export function CustomerRegistrationScreen({
             </div>
           </div>
 
+          {saveError && (
+            <p className="text-xs text-[#9E2A2B] bg-[#9E2A2B]/5 border border-[#9E2A2B]/20 rounded-lg p-2.5">
+              {saveError}
+            </p>
+          )}
+
           {saveNotice && (
             <p className="text-xs text-[#183F32] bg-[#EFE8D8]/70 rounded-lg p-2.5 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -553,31 +576,58 @@ export function CustomerRegistrationScreen({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={async () => setEmailNotice(await onResendVerificationEmail())}
-                  className="h-9 rounded-lg bg-[#EFE8D8] text-[#183F32] text-xs font-semibold hover:bg-[#E6DFD1]"
+                  disabled={emailBusy}
+                  onClick={async () => {
+                    setEmailBusy(true);
+                    try {
+                      setEmailNotice(await onResendVerificationEmail());
+                    } finally {
+                      setEmailBusy(false);
+                    }
+                  }}
+                  className="h-9 rounded-lg bg-[#EFE8D8] text-[#183F32] text-xs font-semibold hover:bg-[#E6DFD1] disabled:opacity-60"
                 >
-                  {lang === 'en' ? 'Resend Link' : 'دوبارہ بھیجیں'}
+                  {emailBusy
+                    ? lang === 'en'
+                      ? 'Sending…'
+                      : 'بھیجا جا رہا ہے…'
+                    : lang === 'en'
+                      ? 'Resend Link'
+                      : 'دوبارہ بھیجیں'}
                 </button>
                 <button
                   type="button"
+                  disabled={emailBusy}
                   onClick={async () => {
-                    const ok = await onCheckEmailVerification();
-                    setEmailNotice(
-                      ok
-                        ? lang === 'en'
-                          ? 'Email verified!'
-                          : 'ای میل تصدیق ہو گئی!'
-                        : lang === 'en'
-                          ? 'Not verified yet.'
-                          : 'ابھی تصدیق نہیں ہوئی۔',
-                    );
+                    setEmailBusy(true);
+                    try {
+                      const ok = await onCheckEmailVerification();
+                      setEmailNotice(
+                        ok
+                          ? lang === 'en'
+                            ? 'Email verified successfully!'
+                            : 'ای میل کی تصدیق ہو گئی!'
+                          : lang === 'en'
+                            ? 'Not verified yet. Open the link in your Inbox or Spam/Junk folder, then tap Check Status again.'
+                            : 'ابھی تصدیق نہیں ہوئی۔ اپنے ان باکس یا اسپام فولڈر میں لنک کھول کر دوبارہ چیک کریں۔',
+                      );
+                    } finally {
+                      setEmailBusy(false);
+                    }
                   }}
-                  className="h-9 rounded-lg border border-[#D8C7A2] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8]/60"
+                  className="h-9 rounded-lg border border-[#D8C7A2] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8]/60 disabled:opacity-60"
                 >
                   {lang === 'en' ? 'Check Status' : 'اسٹیٹس چیک'}
                 </button>
               </div>
-              {emailNotice && <p className="text-[11px] text-[#414B47]">{emailNotice}</p>}
+              {emailNotice && (
+                <p className="text-[11px] text-[#414B47] leading-relaxed">{emailNotice}</p>
+              )}
+              <p className="text-[10px] text-[#65716B] leading-relaxed">
+                {lang === 'en'
+                  ? 'Note: Firebase emails come from noreply@organic-surface-k4flp.firebaseapp.com and may arrive in Spam or Junk.'
+                  : 'نوٹ: فائربیس کی ای میل اسپام / جنک فولڈر میں جا سکتی ہے، وہاں ضرور چیک کریں۔'}
+              </p>
             </div>
           ) : (
             <p className="text-xs text-[#414B47]">

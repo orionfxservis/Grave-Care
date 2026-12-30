@@ -13,6 +13,7 @@ import {
   Timestamp,
   type Unsubscribe,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -231,7 +232,14 @@ export async function checkIsAdminAccount(uid: string, email: string | null | un
  * and triggers a debounced refresh (skipping initial mount snapshots to conserve quota).
  */
 export function subscribeAdminLiveUpdates(onRemoteChange: () => void): Unsubscribe {
-  const watchedCollections = ['customers', 'graves', 'bookings', 'payments', 'supportTickets'];
+  const watchedCollections = [
+    'customers',
+    'graves',
+    'bookings',
+    'payments',
+    'supportTickets',
+    'notifications',
+  ];
   let timer: number | null = null;
   const trigger = () => {
     if (timer !== null) window.clearTimeout(timer);
@@ -1085,6 +1093,48 @@ export async function reviewCustomerAccount(params: {
     action: `USER_ACCOUNT_${params.newStatus.toUpperCase()}`,
     resourcePath: `customers/${params.user.uid}`,
     details: cleanNote || `Updated account status for ${params.user.email} to ${params.newStatus}`,
+  });
+}
+
+/**
+ * Permanently deletes a rejected customer's profile and ID records from Firestore
+ * (`customers/{uid}`, `users/{uid}`, optional `customer_consents/{uid}`, and
+ * associated notifications) so they no longer appear in Manage Users or the All tab.
+ * Appends an immutable audit log entry for administrative traceability.
+ */
+export async function deleteRejectedCustomerAccount(params: {
+  user: CustomerProfile;
+  note: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const uid = params.user.uid;
+  const cleanNote = clamp(params.note, 500);
+
+  // Primary user records must be deleted without swallowing errors so the admin sees real failures.
+  await Promise.all([
+    deleteDoc(doc(db, 'customers', uid)),
+    deleteDoc(doc(db, 'users', uid)),
+  ]);
+
+  // Best-effort cleanup of related consent and notification records (including approval request alert).
+  await Promise.allSettled([
+    deleteDoc(doc(db, 'customer_consents', uid)),
+    deleteDoc(doc(db, 'notifications', `approval_req_${uid}`)),
+    getDocs(query(collection(db, 'notifications'), where('ownerId', '==', uid))).then((snap) =>
+      Promise.allSettled(snap.docs.map((d) => deleteDoc(d.ref))),
+    ),
+  ]);
+
+  await appendAdminAuditLog({
+    actorId: params.adminUid,
+    actorEmail: params.adminEmail,
+    action: 'USER_ACCOUNT_REJECTED_DELETED',
+    resourcePath: `customers/${uid}`,
+    details: clamp(
+      `Deleted rejected account "${params.user.fullName}" (${params.user.email}). Reason: ${cleanNote || 'Rejected by administrator'}`,
+      400,
+    ),
   });
 }
 

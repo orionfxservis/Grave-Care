@@ -97,8 +97,8 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
   try {
     const uid = clampString(profile.uid, 128);
     const [custSnap, userSnap] = await Promise.all([
-      getDoc(doc(db, 'customers', uid)).catch(() => null),
-      getDoc(doc(db, 'users', uid)).catch(() => null),
+      getDoc(doc(db, 'customers', uid)),
+      getDoc(doc(db, 'users', uid)),
     ]);
 
     const payload = {
@@ -130,8 +130,8 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
       updatedAt: serverTimestamp(),
     };
 
-    const custExists = Boolean(custSnap?.exists());
-    const userExists = Boolean(userSnap?.exists());
+    const custExists = custSnap.exists();
+    const userExists = userSnap.exists();
 
     if (!custExists || !userExists) {
       const batch = writeBatch(db);
@@ -141,8 +141,8 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
     }
 
     if (custExists) {
-      await updateDoc(doc(db, 'customers', uid), editableUpdates).catch(() => {});
-      if (profile.emailVerified && !custSnap?.data()?.emailVerified) {
+      await updateDoc(doc(db, 'customers', uid), editableUpdates);
+      if (profile.emailVerified && !custSnap.data()?.emailVerified) {
         await updateDoc(doc(db, 'customers', uid), {
           emailVerified: true,
           updatedAt: serverTimestamp(),
@@ -151,7 +151,7 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
     }
     if (userExists) {
       await updateDoc(doc(db, 'users', uid), editableUpdates).catch(() => {});
-      if (profile.emailVerified && !userSnap?.data()?.emailVerified) {
+      if (profile.emailVerified && !userSnap.data()?.emailVerified) {
         await updateDoc(doc(db, 'users', uid), {
           emailVerified: true,
           updatedAt: serverTimestamp(),
@@ -160,6 +160,34 @@ export async function createCustomerProfile(profile: CustomerProfile): Promise<v
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function submitAccountApprovalNotification(profile: CustomerProfile): Promise<void> {
+  const uid = clampString(profile.uid, 128);
+  if (!uid) return;
+  const docId = `approval_req_${uid}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  const ref = doc(db, 'notifications', docId);
+  try {
+    const existing = await getDoc(ref).catch(() => null);
+    if (existing && existing.exists()) return;
+    const phonePart = profile.mobileNumber
+      ? `${profile.countryCode || ''} ${profile.mobileNumber}`.trim()
+      : 'Phone pending';
+    const statusLabel = profile.emailVerified ? 'Email Verified' : 'Email Pending';
+    await setDoc(ref, {
+      ownerId: uid,
+      channel: 'in_app',
+      eventType: 'new_customer_approval_request',
+      titleEn: clampString(`New Account Approval Request: ${profile.fullName || 'Customer'}`, 140),
+      titleUr: clampString(`نئے اکاؤنٹ کی منظوری کی درخواست: ${profile.fullName || 'کسٹمر'}`, 160),
+      bodyEn: clampString(`${profile.email} · ${phonePart} · ${statusLabel}`, 500),
+      bodyUr: clampString(`${profile.email} · ${phonePart} · ${statusLabel}`, 500),
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking notification write; customer record remains the source of truth
   }
 }
 
