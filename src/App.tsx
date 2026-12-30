@@ -169,7 +169,7 @@ function GraveCareApp() {
     return saved === 'ur' ? 'ur' : 'en';
   });
 
-  const [history, setHistory] = useState<ScreenRoute[]>([{ name: 'login' }]);
+  const [history, setHistory] = useState<ScreenRoute[]>([{ name: 'onboarding', step: 0 }]);
   const route = history[history.length - 1];
 
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);

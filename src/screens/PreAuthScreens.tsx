@@ -551,23 +551,13 @@ export function PreAuthScreens({
                 {t(lang, 'continueDemo')}
               </button>
 
-              <div className="flex items-center justify-center gap-4 pt-1">
+              <div className="flex items-center justify-center pt-1">
                 <button
                   type="button"
                   onClick={() => onNavigate({ name: 'onboarding', step: 0 })}
                   className="py-2 text-xs font-medium text-[#65716B] hover:text-[#183F32] underline underline-offset-4 transition-colors"
                 >
                   {t(lang, 'tourApp')}
-                </button>
-                <span className="text-[#D8C7A2]">·</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    window.dispatchEvent(new CustomEvent('gravecare:switch-view', { detail: 'admin' }))
-                  }
-                  className="py-2 text-xs font-semibold text-[#183F32] hover:underline underline-offset-4"
-                >
-                  Admin Panel →
                 </button>
               </div>
             </div>

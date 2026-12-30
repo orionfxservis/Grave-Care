@@ -1842,9 +1842,12 @@ export async function dispatchSessionAnnouncementNotifications(params: {
     pushFailed,
     whatsappSent,
     whatsappSkippedNoConsent,
-    whatsappTemplate: params.sendWhatsappChannel
-      ? params.whatsappTemplateName || 'gravecare_session_announcement_v1'
-      : undefined,
+    ...(params.sendWhatsappChannel
+      ? {
+          whatsappTemplate:
+            params.whatsappTemplateName || 'gravecare_session_announcement_v1',
+        }
+      : {}),
     audienceMode: params.audienceMode,
   };
 

@@ -8,12 +8,12 @@ import './index.css';
 
 type AppView = 'landing' | 'customer' | 'admin';
 
-function isMobileDeviceOrViewport(): boolean {
+function isStandaloneInstalledApp(): boolean {
   if (typeof window === 'undefined') return false;
-  const ua = navigator.userAgent || '';
-  const isMobileUa = /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
-  const isMobileWidth = window.innerWidth <= 640;
-  return isMobileUa || isMobileWidth;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
 }
 
 function getExplicitView(): AppView | null {
@@ -34,8 +34,8 @@ function getExplicitView(): AppView | null {
 function getInitialView(): AppView {
   const explicit = getExplicitView();
   if (explicit) return explicit;
-  // On mobile phones, launch the Customer Mobile App directly for testing; on desktop, show the Public Landing Website.
-  return isMobileDeviceOrViewport() ? 'customer' : 'landing';
+  // Launch the Customer Mobile App when opened as an installed PWA; otherwise show the Public Landing Website on both desktop and mobile browsers.
+  return isStandaloneInstalledApp() ? 'customer' : 'landing';
 }
 
 function GraveCareRoot() {
@@ -66,15 +66,9 @@ function GraveCareRoot() {
         navigateToView(custom.detail);
       }
     };
-    const onResize = () => {
-      if (getExplicitView() !== null) return;
-      setView(isMobileDeviceOrViewport() ? 'customer' : 'landing');
-    };
     window.addEventListener('gravecare:switch-view', onSwitchView);
-    window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('gravecare:switch-view', onSwitchView);
-      window.removeEventListener('resize', onResize);
     };
   }, [navigateToView]);
 
