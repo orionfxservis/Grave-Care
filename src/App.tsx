@@ -164,11 +164,11 @@ function getTabForRoute(route: ScreenRoute): BottomTab {
       return 'bookings';
     case 'chat':
     case 'caretaker_details':
+    case 'help_support':
       return 'chat';
     case 'profile':
     case 'settings':
     case 'language_selection':
-    case 'help_support':
     case 'legal':
       return 'profile';
     default:
@@ -1629,6 +1629,7 @@ function GraveCareApp() {
     route.name === 'services' ||
     route.name === 'my_bookings' ||
     route.name === 'chat' ||
+    route.name === 'help_support' ||
     route.name === 'profile';
 
   const handleTabChange = (tab: BottomTab) => {
@@ -1636,7 +1637,7 @@ function GraveCareApp() {
       home: { name: 'home' },
       services: { name: 'services' },
       bookings: { name: 'my_bookings' },
-      chat: { name: 'chat' },
+      chat: { name: 'help_support' },
       profile: { name: 'profile' },
     };
     replaceRoot(tabToRoute[tab]);

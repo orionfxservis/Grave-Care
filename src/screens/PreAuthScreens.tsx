@@ -20,6 +20,7 @@ import { BrandEmblem, SafeImage } from '../components/BrandEmblem';
 import { FIELD_CLASS, LABEL_CLASS } from '../lib/formStyles';
 import {
   submitContactAdministratorNotification,
+  submitGuestSupportTicket,
   submitLoginHoldNotification,
 } from '../lib/firestoreService';
 
@@ -261,6 +262,277 @@ export function PreAuthScreens({
   const [otpSent, setOtpSent] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
   const [otpFeedback, setOtpFeedback] = useState('');
+
+  const trimmedOrEmpty = (value: string): string | undefined => {
+    const clean = value.trim();
+    return clean ? clean : undefined;
+  };
+
+  const handleCloseContactModal = () => {
+    if (contactSubmitting) return;
+    setShowContactAdminModal(false);
+    setContactError('');
+    if (contactSent) {
+      setContactName('');
+      setContactWhatsapp('');
+      setContactMessage('');
+      setContactSent(false);
+    }
+  };
+
+  const handleOpenSupportModal = (mode: 'login' | 'register') => {
+    setContactError('');
+    setContactSent(false);
+    if (mode === 'register') {
+      if (!contactName.trim() && fullName.trim()) {
+        setContactName(fullName.trim());
+      }
+      if (!contactWhatsapp.trim() && whatsappNumber.trim()) {
+        setContactWhatsapp(whatsappNumber.trim());
+      }
+    }
+    setShowContactAdminModal(true);
+  };
+
+  const handleContactAdminSubmit = async (
+    e: React.FormEvent,
+    emailValue: string,
+    mode: 'login' | 'register',
+  ) => {
+    e.preventDefault();
+    setContactError('');
+    const cleanName = contactName.trim();
+    const cleanWhatsapp = contactWhatsapp.trim();
+    const cleanMessage = contactMessage.trim();
+    if (cleanName.length < 2) {
+      setContactError(
+        lang === 'en' ? 'Please enter your name.' : 'براہِ کرم اپنا نام درج کریں۔',
+      );
+      return;
+    }
+    if (cleanWhatsapp.replace(/\D/g, '').length < 6) {
+      setContactError(
+        lang === 'en' ? 'Please enter a valid WhatsApp number.' : 'براہِ کرم درست واٹس ایپ نمبر درج کریں۔',
+      );
+      return;
+    }
+    if (cleanMessage.length < 5) {
+      setContactError(
+        lang === 'en'
+          ? 'Please enter your message (at least 5 characters).'
+          : 'براہِ کرم اپنا پیغام درج کریں (کم از کم 5 حروف)۔',
+      );
+      return;
+    }
+    setContactSubmitting(true);
+    try {
+      const payload = {
+        userName: cleanName,
+        whatsappNumber: cleanWhatsapp,
+        message: cleanMessage,
+        email: trimmedOrEmpty(emailValue),
+      };
+      if (mode === 'register') {
+        await submitGuestSupportTicket(payload);
+      } else {
+        await submitContactAdministratorNotification(payload);
+      }
+      setContactSent(true);
+    } catch (err) {
+      setContactError(
+        err instanceof Error
+          ? err.message
+          : lang === 'en'
+            ? 'Could not send your message. Please try again.'
+            : 'پیغام ارسال نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
+      );
+    } finally {
+      setContactSubmitting(false);
+    }
+  };
+
+  const renderContactAdminModal = (mode: 'login' | 'register') => {
+    if (!showContactAdminModal) return null;
+    const isRegister = mode === 'register';
+    const activeEmail = isRegister ? regEmail : loginEmail;
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="contact-admin-modal-title"
+        onClick={handleCloseContactModal}
+      >
+        <div
+          className="w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="shrink-0 flex items-center justify-between border-b border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3.5">
+            <div>
+              <h2 id="contact-admin-modal-title" className="text-sm font-bold text-[#183F32]">
+                {isRegister
+                  ? lang === 'en'
+                    ? 'Support'
+                    : 'سپورٹ'
+                  : lang === 'en'
+                    ? 'Contact Administrator'
+                    : 'سسٹم ایڈمنسٹریٹر سے رابطہ'}
+              </h2>
+              <p className="text-[11px] text-[#65716B] mt-0.5">
+                {isRegister
+                  ? lang === 'en'
+                    ? 'Need help creating your account? Reach our support team directly.'
+                    : 'اکاؤنٹ بنانے میں مدد چاہیے؟ ہماری سپورٹ ٹیم سے براہِ راست رابطہ کریں۔'
+                  : lang === 'en'
+                    ? 'Send a direct message to our admin team.'
+                    : 'ہماری ایڈمن ٹیم کو براہِ راست پیغام ارسال کریں۔'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCloseContactModal}
+              aria-label="Close"
+              className="rounded-lg p-1.5 text-[#65716B] hover:bg-[#EFE8D8] hover:text-[#183F32]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {contactSent ? (
+            <>
+              <div className="flex-1 overflow-y-auto px-5 py-8 text-center space-y-3">
+                <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#183F32]">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-bold text-[#183F32]">
+                  {isRegister
+                    ? lang === 'en'
+                      ? 'Support Request Sent'
+                      : 'سپورٹ درخواست بھیج دی گئی ہے'
+                    : lang === 'en'
+                      ? 'Message Sent to Administrator'
+                      : 'پیغام ایڈمن کو بھیج دیا گیا ہے'}
+                </h3>
+                <p className="text-xs text-[#414B47] leading-relaxed">
+                  {lang === 'en'
+                    ? 'Thank you. The administrator has been notified and will contact you on your WhatsApp number shortly.'
+                    : 'شکریہ۔ ایڈمن کو اطلاع موصول ہو گئی ہے اور جلد آپ کے واٹس ایپ نمبر پر رابطہ کیا جائے گا۔'}
+                </p>
+              </div>
+              <div className="shrink-0 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleCloseContactModal}
+                  className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23]"
+                >
+                  {lang === 'en' ? 'Done' : 'مکمل'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <form
+              onSubmit={(e) => handleContactAdminSubmit(e, activeEmail, mode)}
+              className="flex flex-col flex-1 min-h-0"
+              noValidate
+            >
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+                <div>
+                  <label className={LABEL_CLASS}>
+                    {lang === 'en' ? 'User Name *' : 'صارف کا نام *'}
+                  </label>
+                  <input
+                    type="text"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    placeholder={lang === 'en' ? 'Enter your full name' : 'اپنا پورا نام درج کریں'}
+                    className={FIELD_CLASS}
+                    maxLength={80}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>
+                    {lang === 'en' ? 'WhatsApp No *' : 'واٹس ایپ نمبر *'}
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={contactWhatsapp}
+                    onChange={(e) => setContactWhatsapp(e.target.value)}
+                    placeholder="+44 7700 900000"
+                    className={FIELD_CLASS}
+                    maxLength={32}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>
+                    {lang === 'en' ? 'Message *' : 'پیغام *'}
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={contactMessage}
+                    onChange={(e) => setContactMessage(e.target.value)}
+                    placeholder={
+                      isRegister
+                        ? lang === 'en'
+                          ? 'Describe the help you need with creating your account...'
+                          : 'اکاؤنٹ بنانے میں جو مدد درکار ہے وہ لکھیں...'
+                        : lang === 'en'
+                          ? 'Describe your issue or request (e.g. account on hold, password help)...'
+                          : 'اپنا مسئلہ یا درخواست تفصیل سے لکھیں...'
+                    }
+                    maxLength={360}
+                    className="w-full rounded-lg border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 py-2 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none resize-none"
+                    required
+                  />
+                </div>
+                {activeEmail.trim() && (
+                  <p className="text-[11px] text-[#65716B]">
+                    {isRegister
+                      ? lang === 'en'
+                        ? `Email included automatically: ${activeEmail.trim()}`
+                        : `ای میل خودکار طور پر شامل ہے: ${activeEmail.trim()}`
+                      : lang === 'en'
+                        ? `Login email included automatically: ${activeEmail.trim()}`
+                        : `لاگ ان ای میل خودکار طور پر شامل ہے: ${activeEmail.trim()}`}
+                  </p>
+                )}
+                {contactError && (
+                  <p className="text-xs text-[#9E2A2B] bg-[#9E2A2B]/5 border border-[#9E2A2B]/20 rounded-lg p-2.5">
+                    {contactError}
+                  </p>
+                )}
+              </div>
+              <div className="shrink-0 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleCloseContactModal}
+                  disabled={contactSubmitting}
+                  className="h-9 px-3.5 rounded-lg border border-[#E6DFD1] bg-white text-xs font-semibold text-[#414B47] hover:bg-[#EFE8D8]/60 disabled:opacity-50"
+                >
+                  {lang === 'en' ? 'Cancel' : 'منسوخ کریں'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={contactSubmitting}
+                  className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23] disabled:opacity-60"
+                >
+                  {contactSubmitting
+                    ? lang === 'en'
+                      ? 'Sending…'
+                      : 'بھیجا جا رہا ہے…'
+                    : lang === 'en'
+                      ? 'Send Message'
+                      : 'پیغام بھیجیں'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   // 1. SPLASH SCREEN (manual tap only — never auto-dismisses)
   if (route.name === 'splash') {
@@ -750,71 +1022,6 @@ export function PreAuthScreens({
       }
     };
 
-    const handleCloseContactModal = () => {
-      if (contactSubmitting) return;
-      setShowContactAdminModal(false);
-      setContactError('');
-      if (contactSent) {
-        setContactName('');
-        setContactWhatsapp('');
-        setContactMessage('');
-        setContactSent(false);
-      }
-    };
-
-    const handleContactAdminSubmit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setContactError('');
-      const cleanName = contactName.trim();
-      const cleanWhatsapp = contactWhatsapp.trim();
-      const cleanMessage = contactMessage.trim();
-      if (cleanName.length < 2) {
-        setContactError(
-          lang === 'en' ? 'Please enter your name.' : 'براہِ کرم اپنا نام درج کریں۔',
-        );
-        return;
-      }
-      if (cleanWhatsapp.replace(/\D/g, '').length < 6) {
-        setContactError(
-          lang === 'en' ? 'Please enter a valid WhatsApp number.' : 'براہِ کرم درست واٹس ایپ نمبر درج کریں۔',
-        );
-        return;
-      }
-      if (cleanMessage.length < 5) {
-        setContactError(
-          lang === 'en'
-            ? 'Please enter your message (at least 5 characters).'
-            : 'براہِ کرم اپنا پیغام درج کریں (کم از کم 5 حروف)۔',
-        );
-        return;
-      }
-      setContactSubmitting(true);
-      try {
-        await submitContactAdministratorNotification({
-          userName: cleanName,
-          whatsappNumber: cleanWhatsapp,
-          message: cleanMessage,
-          email: trimmedOrEmpty(loginEmail),
-        });
-        setContactSent(true);
-      } catch (err) {
-        setContactError(
-          err instanceof Error
-            ? err.message
-            : lang === 'en'
-              ? 'Could not send your message. Please try again.'
-              : 'پیغام ارسال نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
-        );
-      } finally {
-        setContactSubmitting(false);
-      }
-    };
-
-    function trimmedOrEmpty(value: string): string | undefined {
-      const clean = value.trim();
-      return clean ? clean : undefined;
-    }
-
     return (
       <div className="min-h-screen bg-[#F7F5EF] flex flex-col">
         <div className="max-w-md w-full mx-auto px-5 py-4 flex items-center justify-between">
@@ -1008,155 +1215,7 @@ export function PreAuthScreens({
         </div>
 
         {/* Contact Administrator Popup Modal */}
-        {showContactAdminModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="contact-admin-modal-title"
-            onClick={handleCloseContactModal}
-          >
-            <div
-              className="w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="shrink-0 flex items-center justify-between border-b border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3.5">
-                <div>
-                  <h2 id="contact-admin-modal-title" className="text-sm font-bold text-[#183F32]">
-                    {lang === 'en' ? 'Contact Administrator' : 'سسٹم ایڈمنسٹریٹر سے رابطہ'}
-                  </h2>
-                  <p className="text-[11px] text-[#65716B] mt-0.5">
-                    {lang === 'en'
-                      ? 'Send a direct message to our admin team.'
-                      : 'ہماری ایڈمن ٹیم کو براہِ راست پیغام ارسال کریں۔'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCloseContactModal}
-                  aria-label="Close"
-                  className="rounded-lg p-1.5 text-[#65716B] hover:bg-[#EFE8D8] hover:text-[#183F32]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {contactSent ? (
-                <>
-                  <div className="flex-1 overflow-y-auto px-5 py-8 text-center space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#183F32]">
-                      <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                    <h3 className="text-sm font-bold text-[#183F32]">
-                      {lang === 'en' ? 'Message Sent to Administrator' : 'پیغام ایڈمن کو بھیج دیا گیا ہے'}
-                    </h3>
-                    <p className="text-xs text-[#414B47] leading-relaxed">
-                      {lang === 'en'
-                        ? 'Thank you. The administrator has been notified and will contact you on your WhatsApp number shortly.'
-                        : 'شکریہ۔ ایڈمن کو اطلاع موصول ہو گئی ہے اور جلد آپ کے واٹس ایپ نمبر پر رابطہ کیا جائے گا۔'}
-                    </p>
-                  </div>
-                  <div className="shrink-0 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={handleCloseContactModal}
-                      className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23]"
-                    >
-                      {lang === 'en' ? 'Done' : 'مکمل'}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <form onSubmit={handleContactAdminSubmit} className="flex flex-col flex-1 min-h-0" noValidate>
-                  <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-                    <div>
-                      <label className={LABEL_CLASS}>
-                        {lang === 'en' ? 'User Name *' : 'صارف کا نام *'}
-                      </label>
-                      <input
-                        type="text"
-                        value={contactName}
-                        onChange={(e) => setContactName(e.target.value)}
-                        placeholder={lang === 'en' ? 'Enter your full name' : 'اپنا پورا نام درج کریں'}
-                        className={FIELD_CLASS}
-                        maxLength={80}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>
-                        {lang === 'en' ? 'WhatsApp No *' : 'واٹس ایپ نمبر *'}
-                      </label>
-                      <input
-                        type="tel"
-                        dir="ltr"
-                        value={contactWhatsapp}
-                        onChange={(e) => setContactWhatsapp(e.target.value)}
-                        placeholder="+44 7700 900000"
-                        className={FIELD_CLASS}
-                        maxLength={32}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>
-                        {lang === 'en' ? 'Message *' : 'پیغام *'}
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={contactMessage}
-                        onChange={(e) => setContactMessage(e.target.value)}
-                        placeholder={
-                          lang === 'en'
-                            ? 'Describe your issue or request (e.g. account on hold, password help)...'
-                            : 'اپنا مسئلہ یا درخواست تفصیل سے لکھیں...'
-                        }
-                        maxLength={360}
-                        className="w-full rounded-lg border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 py-2 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none resize-none"
-                        required
-                      />
-                    </div>
-                    {loginEmail.trim() && (
-                      <p className="text-[11px] text-[#65716B]">
-                        {lang === 'en'
-                          ? `Login email included automatically: ${loginEmail.trim()}`
-                          : `لاگ ان ای میل خودکار طور پر شامل ہے: ${loginEmail.trim()}`}
-                      </p>
-                    )}
-                    {contactError && (
-                      <p className="text-xs text-[#9E2A2B] bg-[#9E2A2B]/5 border border-[#9E2A2B]/20 rounded-lg p-2.5">
-                        {contactError}
-                      </p>
-                    )}
-                  </div>
-                  <div className="shrink-0 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3 flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={handleCloseContactModal}
-                      disabled={contactSubmitting}
-                      className="h-9 px-3.5 rounded-lg border border-[#E6DFD1] bg-white text-xs font-semibold text-[#414B47] hover:bg-[#EFE8D8]/60 disabled:opacity-50"
-                    >
-                      {lang === 'en' ? 'Cancel' : 'منسوخ کریں'}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={contactSubmitting}
-                      className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23] disabled:opacity-60"
-                    >
-                      {contactSubmitting
-                        ? lang === 'en'
-                          ? 'Sending…'
-                          : 'بھیجا جا رہا ہے…'
-                        : lang === 'en'
-                          ? 'Send Message'
-                          : 'پیغام بھیجیں'}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        )}
+        {renderContactAdminModal('login')}
       </div>
     );
   }
@@ -1538,16 +1597,29 @@ export function PreAuthScreens({
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full h-10 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23] transition-colors disabled:opacity-60"
-              >
-                {lang === 'en' ? 'Continue to Verification' : 'تصدیق کے مرحلے پر جائیں'}
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full h-10 rounded-lg bg-[#183F32] text-[#F7F5EF] text-[11px] sm:text-xs font-semibold hover:bg-[#112D23] transition-colors disabled:opacity-60 px-2"
+                >
+                  {lang === 'en' ? 'Continue to Verification' : 'تصدیق کے مرحلے پر جائیں'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenSupportModal('register')}
+                  className="w-full h-10 rounded-lg border border-[#D8C7A2] bg-[#F7F5EF] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8] transition-colors px-2 flex items-center justify-center gap-1.5"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span>{lang === 'en' ? 'Support' : 'سپورٹ'}</span>
+                </button>
+              </div>
             </form>
           </div>
         </div>
+
+        {/* Support Popup Modal */}
+        {renderContactAdminModal('register')}
       </div>
     );
   }

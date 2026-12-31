@@ -408,33 +408,24 @@ export function CommunicationAndProfileScreens({
     return (
       <div className="max-w-3xl space-y-4 animate-gentle-reveal">
         {!activeConv ? (
-          /* Graceful alternative when caretaker has not yet been assigned */
+          /* Support is always available without requiring a booking */
           <div className="bg-white rounded-xl border border-[#E6DFD1] p-6 text-center space-y-3">
             <MessageSquare className="w-7 h-7 text-[#183F32] mx-auto" />
             <h2 className="text-[15px] font-semibold text-[#183F32]">
-              {lang === 'en'
-                ? 'Awaiting Caretaker Assignment'
-                : 'نگہبان کی تقرری کا انتظار ہے'}
+              {lang === 'en' ? 'Support Is Always Available' : 'سپورٹ ہمیشہ دستیاب ہے'}
             </h2>
             <p className="text-xs text-[#414B47] max-w-md mx-auto leading-relaxed">
               {lang === 'en'
-                ? 'For your privacy and safety, direct caretaker messaging opens automatically once a verified local caretaker is assigned to your booking. Need immediate assistance? Reach our Karachi Support Desk anytime.'
-                : 'آپ کی رازداری کے لیے، براہِ راست چیٹ اس وقت کھلتی ہے جب آپ کی بکنگ کے لیے مقامی نگہبان مقرر ہو جائے۔ فوری مدد کے لیے ہماری سپورٹ ٹیم سے رابطہ کریں۔'}
+                ? 'No booking is required to contact our team. Open Support anytime for assistance with your account, graves, or general inquiries.'
+                : 'ہماری ٹیم سے رابطے کے لیے کسی بکنگ کی ضرورت نہیں۔ اپنے اکاؤنٹ، قبروں یا کسی بھی سوال کے لیے کسی بھی وقت سپورٹ کھولیں۔'}
             </p>
             <div className="flex flex-wrap justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'help_support' })}
-                className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold"
+                className="h-9 px-5 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23] transition-colors"
               >
-                {t(lang, 'contactSupport')}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'visiting_sessions' })}
-                className="h-9 px-4 rounded-lg border border-[#D8C7A2] text-[#183F32] text-xs font-semibold"
-              >
-                {t(lang, 'bookAService')}
+                {lang === 'en' ? 'Open Support' : 'سپورٹ کھولیں'}
               </button>
             </div>
           </div>

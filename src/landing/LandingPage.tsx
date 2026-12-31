@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUp,
   Calendar,
   Check,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   Eye,
   FileCheck2,
   Globe,
+  Headset,
   Lock,
   Mail,
   MapPin,
@@ -43,6 +45,7 @@ import {
   submitPublicContactForm,
   submitPublicCustomerReview,
 } from '../lib/landingContentService';
+import { submitGuestSupportTicket } from '../lib/firestoreService';
 import {
   CareService,
   Language,
@@ -326,14 +329,87 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   // Interactive modals
   const [activeMedia, setActiveMedia] = useState<PublicWorkProgressItem | null>(null);
   const [activeSession, setActiveSession] = useState<VisitingSession | null>(null);
+  const [showOnlineSupportModal, setShowOnlineSupportModal] = useState(false);
+  const [osName, setOsName] = useState('');
+  const [osWhatsapp, setOsWhatsapp] = useState('');
+  const [osEmail, setOsEmail] = useState('');
+  const [osMessage, setOsMessage] = useState('');
+  const [osSubmitting, setOsSubmitting] = useState(false);
+  const [osError, setOsError] = useState('');
+  const [osSent, setOsSent] = useState(false);
+
+  const handleCloseOnlineSupport = () => {
+    if (osSubmitting) return;
+    setShowOnlineSupportModal(false);
+    setOsError('');
+    if (osSent) {
+      setOsName('');
+      setOsWhatsapp('');
+      setOsEmail('');
+      setOsMessage('');
+      setOsSent(false);
+    }
+  };
+
+  const handleOnlineSupportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOsError('');
+    if (osName.trim().length < 2) {
+      setOsError(isUr ? 'براہِ کرم اپنا نام درج کریں۔' : 'Please enter your name.');
+      return;
+    }
+    if (osWhatsapp.replace(/\D/g, '').length < 6) {
+      setOsError(isUr ? 'براہِ کرم درست واٹس ایپ نمبر درج کریں۔' : 'Please enter a valid WhatsApp number.');
+      return;
+    }
+    if (osMessage.trim().length < 5) {
+      setOsError(
+        isUr
+          ? 'براہِ کرم اپنا پیغام درج کریں (کم از کم 5 حروف)۔'
+          : 'Please enter your message (at least 5 characters).',
+      );
+      return;
+    }
+    setOsSubmitting(true);
+    try {
+      await submitGuestSupportTicket({
+        userName: osName.trim(),
+        whatsappNumber: osWhatsapp.trim(),
+        email: osEmail.trim() || undefined,
+        message: osMessage.trim(),
+        sourceLabel: 'Online Support',
+      });
+      setOsSent(true);
+    } catch (err) {
+      setOsError(
+        err instanceof Error && err.message
+          ? err.message
+          : isUr
+            ? 'پیغام ارسال نہیں ہو سکا۔ براہِ کرم دوبارہ کوشش کریں۔'
+            : 'Could not send your support request. Please try again.',
+      );
+    } finally {
+      setOsSubmitting(false);
+    }
+  };
+
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
   useEffect(() => {
-    if (!activeSession) return;
+    const onScroll = () => setShowScrollTop(window.scrollY > 300);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!activeSession && !showOnlineSupportModal) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [activeSession]);
+  }, [activeSession, showOnlineSupportModal]);
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
   const [bookingNotice, setBookingNotice] = useState<{
     title: string;
@@ -2439,6 +2515,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   ))}
                 </div>
               ) : null}
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOsError('');
+                    setOsSent(false);
+                    setShowOnlineSupportModal(true);
+                  }}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#D8C7A2]/45 bg-[#112D23]/70 px-4 text-xs font-semibold text-[#D8C7A2] transition-all hover:border-[#D8C7A2] hover:bg-[#D8C7A2] hover:text-[#183F32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8C7A2]"
+                >
+                  <Headset className="h-4 w-4 shrink-0" />
+                  <span>{isUr ? 'آن لائن سپورٹ' : 'Online Support'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Quick Links */}
@@ -3260,6 +3350,196 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       ) : null}
+
+      {/* Online Support Modal (Connected to Admin Customer Support) */}
+      {showOnlineSupportModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="online-support-modal-title"
+          onClick={handleCloseOnlineSupport}
+        >
+          <div
+            className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-[#EFE8D8] bg-[#183F32] px-5 py-4 text-[#F7F5EF]">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#D8C7A2]/20 text-[#D8C7A2]">
+                  <Headset className="h-4 w-4 shrink-0" />
+                </span>
+                <div>
+                  <h2 id="online-support-modal-title" className="text-sm font-bold">
+                    {isUr ? 'آن لائن سپورٹ' : 'Online Support'}
+                  </h2>
+                  <p className="text-[11px] text-[#EFE8D8]/80">
+                    {isUr
+                      ? 'ہماری کسٹمر سپورٹ ٹیم کو براہِ راست پیغام بھیجیں۔'
+                      : 'Send a message directly to our Customer Support team.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseOnlineSupport}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-[#EFE8D8]/80 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {osSent ? (
+              <>
+                <div className="flex-1 space-y-3 overflow-y-auto px-5 py-8 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-[#183F32]">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[#183F32]">
+                    {isUr ? 'سپورٹ درخواست بھیج دی گئی ہے' : 'Support Request Sent'}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[#414B47]">
+                    {isUr
+                      ? 'شکریہ۔ آپ کا پیغام ہماری کسٹمر سپورٹ ٹیم کو موصول ہو گیا ہے اور جلد آپ کے واٹس ایپ نمبر پر رابطہ کیا جائے گا۔'
+                      : 'Thank you. Your message has been received by our Customer Support team and we will contact you on your WhatsApp number shortly.'}
+                  </p>
+                </div>
+                <div className="flex shrink-0 justify-end border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3">
+                  <button
+                    type="button"
+                    onClick={handleCloseOnlineSupport}
+                    className="h-9 rounded-lg bg-[#183F32] px-4 text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23]"
+                  >
+                    {isUr ? 'مکمل' : 'Done'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form
+                onSubmit={handleOnlineSupportSubmit}
+                className="flex min-h-0 flex-1 flex-col"
+                noValidate
+              >
+                <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#183F32]">
+                      {isUr ? 'نام *' : 'User Name *'}
+                    </label>
+                    <input
+                      type="text"
+                      value={osName}
+                      onChange={(e) => setOsName(e.target.value)}
+                      placeholder={isUr ? 'اپنا پورا نام درج کریں' : 'Enter your full name'}
+                      maxLength={80}
+                      className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#183F32]">
+                      {isUr ? 'واٹس ایپ نمبر *' : 'WhatsApp No *'}
+                    </label>
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      value={osWhatsapp}
+                      onChange={(e) => setOsWhatsapp(e.target.value)}
+                      placeholder="+44 7700 900000"
+                      maxLength={32}
+                      className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#183F32]">
+                      {isUr ? 'ای میل (اختیاری)' : 'Email (Optional)'}
+                    </label>
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={osEmail}
+                      onChange={(e) => setOsEmail(e.target.value)}
+                      placeholder="name@example.com"
+                      maxLength={120}
+                      className="h-10 w-full rounded-xl border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#183F32]">
+                      {isUr ? 'پیغام *' : 'Message *'}
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={osMessage}
+                      onChange={(e) => setOsMessage(e.target.value)}
+                      placeholder={
+                        isUr
+                          ? 'اپنا سوال یا مدد کی درخواست تفصیل سے لکھیں...'
+                          : 'How can our Customer Support team help you?'
+                      }
+                      maxLength={600}
+                      className="w-full resize-none rounded-xl border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 py-2 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none"
+                      required
+                    />
+                  </div>
+                  {osError ? (
+                    <p className="rounded-lg border border-[#9E2A2B]/20 bg-[#9E2A2B]/5 p-2.5 text-xs text-[#9E2A2B]">
+                      {osError}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3">
+                  <button
+                    type="button"
+                    onClick={handleCloseOnlineSupport}
+                    disabled={osSubmitting}
+                    className="h-9 rounded-lg border border-[#E6DFD1] bg-white px-3.5 text-xs font-semibold text-[#414B47] hover:bg-[#EFE8D8]/60 disabled:opacity-50"
+                  >
+                    {isUr ? 'منسوخ کریں' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={osSubmitting}
+                    className="h-9 rounded-lg bg-[#183F32] px-4 text-xs font-semibold text-[#F7F5EF] hover:bg-[#112D23] disabled:opacity-60"
+                  >
+                    {osSubmitting
+                      ? isUr
+                        ? 'بھیجا جا رہا ہے...'
+                        : 'Sending...'
+                      : isUr
+                        ? 'پیغام بھیجیں'
+                        : 'Send Message'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Floating Go to Top Button */}
+      {(() => {
+        const isVisible =
+          showScrollTop && !activeSession && !showOnlineSupportModal && !showReviewModal;
+        return (
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label={isUr ? 'اوپر جائیں' : 'Go to top'}
+            title={isUr ? 'اوپر جائیں' : 'Go to top'}
+            aria-hidden={!isVisible}
+            tabIndex={isVisible ? 0 : -1}
+            className={`fixed bottom-5 right-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#D8C7A2] bg-[#183F32] text-[#D8C7A2] shadow-lg transition-all duration-500 ease-out hover:bg-[#112D23] hover:text-[#F7F5EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8C7A2] ${
+              isVisible
+                ? 'translate-y-0 scale-100 opacity-100 hover:scale-105 pointer-events-auto'
+                : 'translate-y-4 scale-75 opacity-0 pointer-events-none'
+            }`}
+          >
+            <ArrowUp className="h-5 w-5" />
+          </button>
+        );
+      })()}
     </div>
   );
 };

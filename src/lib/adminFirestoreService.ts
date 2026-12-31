@@ -2865,7 +2865,7 @@ export async function replyToSupportTicket(params: {
     updateDoc(doc(db, 'support_tickets', params.ticket.id), payload).catch(() => {}),
   ]);
 
-  if (params.adminReply.trim()) {
+  if (params.adminReply.trim() && params.ticket.ownerId && params.ticket.ownerId !== 'guest_support') {
     await sendAdminCustomerNotification({
       ownerId: params.ticket.ownerId,
       channel: 'in_app',

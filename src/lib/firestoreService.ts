@@ -1016,6 +1016,52 @@ export async function submitSupportTicketInFirestore(params: {
   }
 }
 
+export async function submitGuestSupportTicket(params: {
+  userName: string;
+  whatsappNumber: string;
+  message: string;
+  email?: string;
+  sourceLabel?: string;
+}): Promise<string> {
+  const userName = clampString(params.userName, 80);
+  const whatsappNumber = clampString(params.whatsappNumber, 32);
+  const message = clampString(params.message, 600);
+  const email = clampString(params.email, 120);
+  const sourceLabel = clampString(params.sourceLabel || 'Create Account Support', 50);
+
+  if (userName.length < 2) {
+    throw new Error('Please enter your name (at least 2 characters).');
+  }
+  if (whatsappNumber.replace(/\D/g, '').length < 6) {
+    throw new Error('Please enter a valid WhatsApp number.');
+  }
+  if (message.length < 5) {
+    throw new Error('Please enter your message (at least 5 characters).');
+  }
+
+  const lines = [
+    `Name: ${userName}`,
+    `WhatsApp: ${whatsappNumber}`,
+    ...(email ? [`Email: ${email}`] : []),
+    `Message: ${message}`,
+  ];
+  const docId = `guest_sup_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const path = `supportTickets/${docId}`;
+  try {
+    await setDoc(doc(db, 'supportTickets', docId), {
+      ownerId: 'guest_support',
+      subject: clampString(`${sourceLabel}: ${userName}`, 140),
+      category: 'general_inquiry',
+      message: clampString(lines.join('\n'), 1200),
+      status: 'open',
+      createdAt: serverTimestamp(),
+    });
+    return docId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
 function mapPublishedServiceDoc(id: string, data: Record<string, unknown>): CareService | null {
   const publishStatus = data.publishStatus === 'draft' ? 'draft' : 'published';
   if (publishStatus === 'draft') return null;

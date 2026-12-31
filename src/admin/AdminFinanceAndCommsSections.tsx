@@ -524,7 +524,11 @@ export const AdminSupportSection: React.FC<{
       await onRefresh();
       setSelected(null);
       setReplyText('');
-      onToast('Support reply saved and customer notified.');
+      onToast(
+        selected.ownerId === 'guest_support'
+          ? 'Support reply saved.'
+          : 'Support reply saved and customer notified.',
+      );
     } finally {
       setSaving(false);
     }
@@ -587,7 +591,7 @@ export const AdminSupportSection: React.FC<{
                       <span className="font-mono text-[10px] text-[#65716B]">Ref: {t.bookingRef}</span>
                     ) : null}
                   </div>
-                  <p className="mt-1.5 text-[#414B47]">{t.message}</p>
+                  <p className="mt-1.5 whitespace-pre-line text-[#414B47]">{t.message}</p>
                   {t.adminReply ? (
                     <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] text-[#183F32]">
                       <span className="font-semibold">Admin Reply:</span> {t.adminReply}
@@ -596,7 +600,13 @@ export const AdminSupportSection: React.FC<{
                   <p className="mt-1 text-[11px] text-[#65716B]">
                     Customer:{' '}
                     <span className="font-semibold text-[#1F2623]">
-                      {customer ? `${customer.fullName} (${customer.email})` : t.ownerId}
+                      {customer
+                        ? `${customer.fullName} (${customer.email})`
+                        : t.ownerId === 'guest_support'
+                          ? t.subject.startsWith('Online Support')
+                            ? 'Guest (Online Support)'
+                            : 'Guest (Create Account)'
+                          : t.ownerId}
                     </span>{' '}
                     · {t.createdAt}
                   </p>
