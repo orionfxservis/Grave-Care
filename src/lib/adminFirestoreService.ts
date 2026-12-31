@@ -1034,6 +1034,13 @@ export async function sendAdminCustomerNotification(params: {
   await addDoc(collection(db, 'notifications'), payload);
 }
 
+export async function markAdminNotificationRead(notificationId: string): Promise<void> {
+  await updateDoc(doc(db, 'notifications', notificationId), {
+    read: true,
+    deliveryStatus: 'read',
+  });
+}
+
 // -----------------------------------------------------------------------------
 // 1. User Account Approval Workflow (Strictly Separate from Grave Verification)
 // -----------------------------------------------------------------------------

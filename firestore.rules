@@ -1677,6 +1677,20 @@ service cloud.firestore {
           incoming().eventType == 'new_review_approval_request' &&
           incoming().read == false &&
           incoming().createdAt == request.time
+        ) ||
+        (
+          incoming().ownerId == 'admin_security' &&
+          incoming().channel == 'in_app' &&
+          incoming().eventType == 'account_login_hold' &&
+          incoming().read == false &&
+          incoming().createdAt == request.time
+        ) ||
+        (
+          incoming().ownerId == 'admin_support' &&
+          incoming().channel == 'in_app' &&
+          incoming().eventType == 'contact_administrator_request' &&
+          incoming().read == false &&
+          incoming().createdAt == request.time
         )
       );
       allow update: if isVerifiedUser() &&

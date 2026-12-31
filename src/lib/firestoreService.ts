@@ -191,6 +191,72 @@ export async function submitAccountApprovalNotification(profile: CustomerProfile
   }
 }
 
+export async function submitLoginHoldNotification(email: string): Promise<void> {
+  const cleanEmail = clampString(email.toLowerCase(), 180);
+  if (!cleanEmail) return;
+  const docId = `hold_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  try {
+    await setDoc(doc(db, 'notifications', docId), {
+      ownerId: 'admin_security',
+      channel: 'in_app',
+      eventType: 'account_login_hold',
+      titleEn: clampString(`Account On Hold: ${cleanEmail}`, 140),
+      titleUr: clampString(`اکاؤنٹ ہولڈ پر ہے: ${cleanEmail}`, 160),
+      bodyEn: clampString(
+        `User (${cleanEmail}) entered the wrong password 3 times during login. The account is now on hold. Please contact or assist the user.`,
+        500,
+      ),
+      bodyUr: clampString(
+        `صارف (${cleanEmail}) نے لاگ ان کے دوران 3 مرتبہ غلط پاس ورڈ درج کیا۔ اکاؤنٹ اب ہولڈ پر ہے۔`,
+        500,
+      ),
+      deliveryStatus: 'delivered',
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking alert; hold state remains enforced in the login UI
+  }
+}
+
+export async function submitContactAdministratorNotification(params: {
+  userName: string;
+  whatsappNumber: string;
+  message: string;
+  email?: string;
+}): Promise<string> {
+  const userName = clampString(params.userName, 80);
+  const whatsappNumber = clampString(params.whatsappNumber, 32);
+  const message = clampString(params.message, 360);
+  const email = clampString(params.email, 120);
+
+  if (userName.length < 2) {
+    throw new Error('Please enter your name (at least 2 characters).');
+  }
+  if (whatsappNumber.length < 6) {
+    throw new Error('Please enter a valid WhatsApp number.');
+  }
+  if (message.length < 5) {
+    throw new Error('Please enter your message (at least 5 characters).');
+  }
+
+  const docId = `contact_admin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const emailPart = email ? ` · Email: ${email}` : '';
+  await setDoc(doc(db, 'notifications', docId), {
+    ownerId: 'admin_support',
+    channel: 'in_app',
+    eventType: 'contact_administrator_request',
+    titleEn: clampString(`Contact Administrator: ${userName}`, 140),
+    titleUr: clampString(`ایڈمن سے رابطہ: ${userName}`, 160),
+    bodyEn: clampString(`WhatsApp: ${whatsappNumber}${emailPart} · Message: ${message}`, 500),
+    bodyUr: clampString(`واٹس ایپ: ${whatsappNumber}${emailPart} · پیغام: ${message}`, 500),
+    deliveryStatus: 'delivered',
+    read: false,
+    createdAt: serverTimestamp(),
+  });
+  return docId;
+}
+
 export async function markCustomerEmailVerifiedInFirestore(uid: string): Promise<void> {
   const path = `customers/${uid}`;
   try {

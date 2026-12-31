@@ -7,14 +7,43 @@ import {
   EyeOff,
   Info,
   Mail,
+  MessageSquare,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
+  X,
 } from 'lucide-react';
 import { CustomerProfile, Language, ScreenRoute } from '../types/app';
 import { t } from '../data/i18n';
 import { COUNTRY_CODES, IMAGES } from '../data/catalog';
 import { BrandEmblem, SafeImage } from '../components/BrandEmblem';
 import { FIELD_CLASS, LABEL_CLASS } from '../lib/formStyles';
+import {
+  submitContactAdministratorNotification,
+  submitLoginHoldNotification,
+} from '../lib/firestoreService';
+
+const LOGIN_ATTEMPTS_STORAGE_KEY = 'grave_care_login_attempts_v1';
+type LoginAttemptMap = Record<string, { count: number; held: boolean }>;
+
+function loadLoginAttempts(): LoginAttemptMap {
+  try {
+    const raw = localStorage.getItem(LOGIN_ATTEMPTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as LoginAttemptMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLoginAttempts(map: LoginAttemptMap): void {
+  try {
+    localStorage.setItem(LOGIN_ATTEMPTS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota or private mode failures
+  }
+}
 
 interface PreAuthProps {
   route: ScreenRoute;
@@ -27,7 +56,7 @@ interface PreAuthProps {
   onToggleLanguage: () => void;
   onSetLanguage: (lang: Language) => void;
   onGoogleSignIn: () => Promise<void>;
-  onEmailSignIn: (email: string, password: string) => Promise<void>;
+  onEmailSignIn: (email: string, password: string) => Promise<{ ok: boolean; isCredentialError?: boolean }>;
   onEmailRegister: (data: {
     fullName: string;
     email: string;
@@ -48,16 +77,103 @@ interface PreAuthProps {
   onProceedAfterVerification: () => void;
 }
 
-function getPasswordStrength(password: string): { score: number; labelEn: string; labelUr: string } {
-  let score = 0;
-  if (password.length >= 8) score++;
-  if (/[A-Z]/.test(password)) score++;
-  if (/[0-9]/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
-  if (score <= 1) return { score, labelEn: 'Weak — use 8+ chars with numbers', labelUr: 'کمزور — کم از کم 8 حروف اور اعداد شامل کریں' };
-  if (score === 2) return { score, labelEn: 'Fair — add an uppercase letter or symbol', labelUr: 'مناسب — بڑا حرف یا علامت شامل کریں' };
-  if (score === 3) return { score, labelEn: 'Good password strength', labelUr: 'مضبوط پاس ورڈ' };
-  return { score, labelEn: 'Strong password', labelUr: 'بہت مضبوط پاس ورڈ' };
+interface PasswordStrengthResult {
+  score: number;
+  levelEn: string;
+  levelUr: string;
+  barClass: string;
+  textClass: string;
+  isStrong: boolean;
+  hasLength: boolean;
+  hasUpper: boolean;
+  hasLower: boolean;
+  hasNumber: boolean;
+  hasSymbol: boolean;
+}
+
+function getPasswordStrength(password: string): PasswordStrengthResult {
+  const hasLength = password.length >= 8;
+  const hasUpper = /[A-Z]/.test(password);
+  const hasLower = /[a-z]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
+  const hasSymbol = /[^A-Za-z0-9\s]/.test(password);
+
+  const checksPassed = [hasLength, hasUpper, hasLower, hasNumber, hasSymbol].filter(Boolean).length;
+  const isStrong = checksPassed === 5;
+
+  if (password.length === 0) {
+    return {
+      score: 0,
+      levelEn: 'Simple to Strong',
+      levelUr: 'سادہ سے مضبوط',
+      barClass: 'bg-[#E6DFD1]',
+      textClass: 'text-[#65716B]',
+      isStrong: false,
+      hasLength,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSymbol,
+    };
+  }
+  if (checksPassed <= 1) {
+    return {
+      score: 1,
+      levelEn: 'Simple',
+      levelUr: 'سادہ',
+      barClass: 'bg-[#9E2A2B]',
+      textClass: 'text-[#9E2A2B]',
+      isStrong: false,
+      hasLength,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSymbol,
+    };
+  }
+  if (checksPassed === 2) {
+    return {
+      score: 2,
+      levelEn: 'Weak',
+      levelUr: 'کمزور',
+      barClass: 'bg-amber-500',
+      textClass: 'text-amber-700',
+      isStrong: false,
+      hasLength,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSymbol,
+    };
+  }
+  if (checksPassed <= 4) {
+    return {
+      score: 3,
+      levelEn: 'Medium',
+      levelUr: 'درمیانہ',
+      barClass: 'bg-emerald-500',
+      textClass: 'text-emerald-700',
+      isStrong: false,
+      hasLength,
+      hasUpper,
+      hasLower,
+      hasNumber,
+      hasSymbol,
+    };
+  }
+  return {
+    score: 4,
+    levelEn: 'Strong',
+    levelUr: 'مضبوط',
+    barClass: 'bg-[#183F32]',
+    textClass: 'text-[#183F32]',
+    isStrong: true,
+    hasLength,
+    hasUpper,
+    hasLower,
+    hasNumber,
+    hasSymbol,
+  };
 }
 
 export function PreAuthScreens({
@@ -102,6 +218,25 @@ export function PreAuthScreens({
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [loginFormError, setLoginFormError] = useState('');
+  const [attemptMap, setAttemptMap] = useState<LoginAttemptMap>(() => loadLoginAttempts());
+
+  // Contact Administrator modal state
+  const [showContactAdminModal, setShowContactAdminModal] = useState(false);
+  const [contactName, setContactName] = useState('');
+  const [contactWhatsapp, setContactWhatsapp] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactSubmitting, setContactSubmitting] = useState(false);
+  const [contactError, setContactError] = useState('');
+  const [contactSent, setContactSent] = useState(false);
+
+  useEffect(() => {
+    if (!showContactAdminModal) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [showContactAdminModal]);
 
   // Registration form state
   const [fullName, setFullName] = useState('');
@@ -557,13 +692,30 @@ export function PreAuthScreens({
 
   // 4. LOGIN SCREEN
   if (route.name === 'login') {
+    const normalizedLoginEmail = loginEmail.trim().toLowerCase();
+    const currentAttempt = normalizedLoginEmail
+      ? attemptMap[normalizedLoginEmail] || { count: 0, held: false }
+      : { count: 0, held: false };
+    const isAccountHeld = currentAttempt.held || currentAttempt.count >= 3;
+    const holdMessage =
+      lang === 'en'
+        ? 'Account in Hold. Contact System Administrator'
+        : 'اکاؤنٹ ہولڈ پر ہے۔ سسٹم ایڈمنسٹریٹر سے رابطہ کریں';
+
     const handleLoginSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       setLoginFormError('');
-      if (!loginEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail.trim())) {
+      const trimmedEmail = loginEmail.trim();
+      const emailKey = trimmedEmail.toLowerCase();
+      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
         setLoginFormError(
           lang === 'en' ? 'Please enter a valid email address.' : 'براہِ کرم درست ای میل ایڈریس درج کریں۔',
         );
+        return;
+      }
+      const existing = attemptMap[emailKey] || { count: 0, held: false };
+      if (existing.held || existing.count >= 3) {
+        setLoginFormError(holdMessage);
         return;
       }
       if (loginPassword.length < 6) {
@@ -572,8 +724,96 @@ export function PreAuthScreens({
         );
         return;
       }
-      await onEmailSignIn(loginEmail.trim(), loginPassword);
+      const result = await onEmailSignIn(trimmedEmail, loginPassword);
+      if (result?.ok) {
+        if (attemptMap[emailKey]) {
+          const nextMap = { ...attemptMap };
+          delete nextMap[emailKey];
+          setAttemptMap(nextMap);
+          saveLoginAttempts(nextMap);
+        }
+        return;
+      }
+      if (result?.isCredentialError) {
+        const nextCount = Math.min(3, existing.count + 1);
+        const nextHeld = nextCount >= 3;
+        const nextMap: LoginAttemptMap = {
+          ...attemptMap,
+          [emailKey]: { count: nextCount, held: nextHeld },
+        };
+        setAttemptMap(nextMap);
+        saveLoginAttempts(nextMap);
+        if (nextHeld) {
+          setLoginFormError(holdMessage);
+          void submitLoginHoldNotification(trimmedEmail);
+        }
+      }
     };
+
+    const handleCloseContactModal = () => {
+      if (contactSubmitting) return;
+      setShowContactAdminModal(false);
+      setContactError('');
+      if (contactSent) {
+        setContactName('');
+        setContactWhatsapp('');
+        setContactMessage('');
+        setContactSent(false);
+      }
+    };
+
+    const handleContactAdminSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setContactError('');
+      const cleanName = contactName.trim();
+      const cleanWhatsapp = contactWhatsapp.trim();
+      const cleanMessage = contactMessage.trim();
+      if (cleanName.length < 2) {
+        setContactError(
+          lang === 'en' ? 'Please enter your name.' : 'براہِ کرم اپنا نام درج کریں۔',
+        );
+        return;
+      }
+      if (cleanWhatsapp.replace(/\D/g, '').length < 6) {
+        setContactError(
+          lang === 'en' ? 'Please enter a valid WhatsApp number.' : 'براہِ کرم درست واٹس ایپ نمبر درج کریں۔',
+        );
+        return;
+      }
+      if (cleanMessage.length < 5) {
+        setContactError(
+          lang === 'en'
+            ? 'Please enter your message (at least 5 characters).'
+            : 'براہِ کرم اپنا پیغام درج کریں (کم از کم 5 حروف)۔',
+        );
+        return;
+      }
+      setContactSubmitting(true);
+      try {
+        await submitContactAdministratorNotification({
+          userName: cleanName,
+          whatsappNumber: cleanWhatsapp,
+          message: cleanMessage,
+          email: trimmedOrEmpty(loginEmail),
+        });
+        setContactSent(true);
+      } catch (err) {
+        setContactError(
+          err instanceof Error
+            ? err.message
+            : lang === 'en'
+              ? 'Could not send your message. Please try again.'
+              : 'پیغام ارسال نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
+        );
+      } finally {
+        setContactSubmitting(false);
+      }
+    };
+
+    function trimmedOrEmpty(value: string): string | undefined {
+      const clean = value.trim();
+      return clean ? clean : undefined;
+    }
 
     return (
       <div className="min-h-screen bg-[#F7F5EF] flex flex-col">
@@ -633,7 +873,10 @@ export function PreAuthScreens({
                   type="email"
                   dir="ltr"
                   value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
+                  onChange={(e) => {
+                    setLoginEmail(e.target.value);
+                    if (loginFormError) setLoginFormError('');
+                  }}
                   placeholder="name@example.com"
                   className={FIELD_CLASS}
                 />
@@ -671,19 +914,82 @@ export function PreAuthScreens({
                 </div>
               </div>
 
-              {(loginFormError || authError) && (
+              {!isAccountHeld && (loginFormError || authError) && (
                 <p className="text-xs text-[#9E2A2B] bg-[#9E2A2B]/5 border border-[#9E2A2B]/20 rounded-lg p-2.5">
                   {loginFormError || authError}
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full h-10 rounded-lg border border-[#183F32] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8]/60 transition-colors"
-              >
-                {t(lang, 'login')}
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="submit"
+                  disabled={authLoading || isAccountHeld}
+                  className="w-full h-10 rounded-lg border border-[#183F32] text-[#183F32] text-xs font-semibold hover:bg-[#EFE8D8]/60 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  {t(lang, 'login')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactError('');
+                    setContactSent(false);
+                    setShowContactAdminModal(true);
+                  }}
+                  className="w-full h-10 rounded-lg border border-[#D8C7A2] bg-[#F7F5EF] text-[#183F32] text-[11px] font-semibold hover:bg-[#EFE8D8] transition-colors px-2 flex items-center justify-center gap-1"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {lang === 'en' ? 'Contact Administrator' : 'ایڈمن سے رابطہ کریں'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Login Attempts 1 / 2 / 3 Tracker */}
+              <div className="pt-1 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#414B47]">
+                    {lang === 'en' ? 'Login Attempts' : 'لاگ ان کوششیں'}
+                  </span>
+                  <div className="flex items-center gap-1.5" aria-label="Login attempts">
+                    {[1, 2, 3].map((step) => {
+                      const failed = currentAttempt.count >= step;
+                      return (
+                        <span
+                          key={step}
+                          className={`w-6 h-6 rounded-md border text-[11px] font-bold flex items-center justify-center tabular-nums transition-colors ${
+                            failed
+                              ? 'bg-[#9E2A2B] border-[#9E2A2B] text-white'
+                              : 'bg-[#F7F5EF] border-[#E6DFD1] text-[#65716B]'
+                          }`}
+                        >
+                          {step}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+                {isAccountHeld ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 p-2.5 text-xs font-semibold text-[#9E2A2B]"
+                  >
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{holdMessage}</span>
+                  </div>
+                ) : currentAttempt.count > 0 ? (
+                  <p className="text-[11px] text-[#9E2A2B] font-medium">
+                    {lang === 'en'
+                      ? `Attempt ${currentAttempt.count} of 3 failed. ${3 - currentAttempt.count} remaining before account hold.`
+                      : `3 میں سے ${currentAttempt.count} کوشش ناکام ہو گئی۔ ہولڈ ہونے سے پہلے ${3 - currentAttempt.count} کوشش باقی ہے۔`}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-[#65716B]">
+                    {lang === 'en'
+                      ? 'Up to 3 password attempts before account is placed on hold.'
+                      : 'مسلسل 3 غلط پاس ورڈ پر اکاؤنٹ ہولڈ کر دیا جائے گا۔'}
+                  </p>
+                )}
+              </div>
             </form>
 
             <div className="pt-2 border-t border-[#E6DFD1] flex flex-col gap-2 text-center">
@@ -700,6 +1006,157 @@ export function PreAuthScreens({
             </div>
           </div>
         </div>
+
+        {/* Contact Administrator Popup Modal */}
+        {showContactAdminModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="contact-admin-modal-title"
+            onClick={handleCloseContactModal}
+          >
+            <div
+              className="w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="shrink-0 flex items-center justify-between border-b border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3.5">
+                <div>
+                  <h2 id="contact-admin-modal-title" className="text-sm font-bold text-[#183F32]">
+                    {lang === 'en' ? 'Contact Administrator' : 'سسٹم ایڈمنسٹریٹر سے رابطہ'}
+                  </h2>
+                  <p className="text-[11px] text-[#65716B] mt-0.5">
+                    {lang === 'en'
+                      ? 'Send a direct message to our admin team.'
+                      : 'ہماری ایڈمن ٹیم کو براہِ راست پیغام ارسال کریں۔'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseContactModal}
+                  aria-label="Close"
+                  className="rounded-lg p-1.5 text-[#65716B] hover:bg-[#EFE8D8] hover:text-[#183F32]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {contactSent ? (
+                <>
+                  <div className="flex-1 overflow-y-auto px-5 py-8 text-center space-y-3">
+                    <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#183F32]">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-sm font-bold text-[#183F32]">
+                      {lang === 'en' ? 'Message Sent to Administrator' : 'پیغام ایڈمن کو بھیج دیا گیا ہے'}
+                    </h3>
+                    <p className="text-xs text-[#414B47] leading-relaxed">
+                      {lang === 'en'
+                        ? 'Thank you. The administrator has been notified and will contact you on your WhatsApp number shortly.'
+                        : 'شکریہ۔ ایڈمن کو اطلاع موصول ہو گئی ہے اور جلد آپ کے واٹس ایپ نمبر پر رابطہ کیا جائے گا۔'}
+                    </p>
+                  </div>
+                  <div className="shrink-0 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleCloseContactModal}
+                      className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23]"
+                    >
+                      {lang === 'en' ? 'Done' : 'مکمل'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <form onSubmit={handleContactAdminSubmit} className="flex flex-col flex-1 min-h-0" noValidate>
+                  <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+                    <div>
+                      <label className={LABEL_CLASS}>
+                        {lang === 'en' ? 'User Name *' : 'صارف کا نام *'}
+                      </label>
+                      <input
+                        type="text"
+                        value={contactName}
+                        onChange={(e) => setContactName(e.target.value)}
+                        placeholder={lang === 'en' ? 'Enter your full name' : 'اپنا پورا نام درج کریں'}
+                        className={FIELD_CLASS}
+                        maxLength={80}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>
+                        {lang === 'en' ? 'WhatsApp No *' : 'واٹس ایپ نمبر *'}
+                      </label>
+                      <input
+                        type="tel"
+                        dir="ltr"
+                        value={contactWhatsapp}
+                        onChange={(e) => setContactWhatsapp(e.target.value)}
+                        placeholder="+44 7700 900000"
+                        className={FIELD_CLASS}
+                        maxLength={32}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>
+                        {lang === 'en' ? 'Message *' : 'پیغام *'}
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={contactMessage}
+                        onChange={(e) => setContactMessage(e.target.value)}
+                        placeholder={
+                          lang === 'en'
+                            ? 'Describe your issue or request (e.g. account on hold, password help)...'
+                            : 'اپنا مسئلہ یا درخواست تفصیل سے لکھیں...'
+                        }
+                        maxLength={360}
+                        className="w-full rounded-lg border border-[#E6DFD1] bg-[#F7F5EF]/60 px-3 py-2 text-xs text-[#1F2623] placeholder:text-[#65716B]/70 focus:border-[#183F32] focus:bg-white focus:outline-none resize-none"
+                        required
+                      />
+                    </div>
+                    {loginEmail.trim() && (
+                      <p className="text-[11px] text-[#65716B]">
+                        {lang === 'en'
+                          ? `Login email included automatically: ${loginEmail.trim()}`
+                          : `لاگ ان ای میل خودکار طور پر شامل ہے: ${loginEmail.trim()}`}
+                      </p>
+                    )}
+                    {contactError && (
+                      <p className="text-xs text-[#9E2A2B] bg-[#9E2A2B]/5 border border-[#9E2A2B]/20 rounded-lg p-2.5">
+                        {contactError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="shrink-0 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCloseContactModal}
+                      disabled={contactSubmitting}
+                      className="h-9 px-3.5 rounded-lg border border-[#E6DFD1] bg-white text-xs font-semibold text-[#414B47] hover:bg-[#EFE8D8]/60 disabled:opacity-50"
+                    >
+                      {lang === 'en' ? 'Cancel' : 'منسوخ کریں'}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={contactSubmitting}
+                      className="h-9 px-4 rounded-lg bg-[#183F32] text-[#F7F5EF] text-xs font-semibold hover:bg-[#112D23] disabled:opacity-60"
+                    >
+                      {contactSubmitting
+                        ? lang === 'en'
+                          ? 'Sending…'
+                          : 'بھیجا جا رہا ہے…'
+                        : lang === 'en'
+                          ? 'Send Message'
+                          : 'پیغام بھیجیں'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -720,8 +1177,12 @@ export function PreAuthScreens({
         errs.mobile = lang === 'en' ? 'Enter a valid phone number.' : 'درست فون نمبر درج کریں۔';
       if (whatsappNumber.replace(/\D/g, '').length < 7)
         errs.whatsapp = lang === 'en' ? 'Enter a valid WhatsApp number.' : 'درست واٹس ایپ نمبر درج کریں۔';
-      if (regPassword.length < 8)
-        errs.password = lang === 'en' ? 'Use at least 8 characters.' : 'کم از کم 8 حروف کا پاس ورڈ رکھیں۔';
+      if (!strength.isStrong) {
+        errs.password =
+          lang === 'en'
+            ? 'Password is not strong. Please re-enter a strong password using uppercase, lowercase, numbers, and symbols (8+ characters).'
+            : 'پاس ورڈ مضبوط نہیں ہے۔ براہِ کرم بڑے اور چھوٹے حروف، اعداد اور علامات (کم از کم 8 حروف) کے ساتھ مضبوط پاس ورڈ دوبارہ درج کریں۔';
+      }
       if (regPassword !== confirmPassword)
         errs.confirm = lang === 'en' ? 'Passwords do not match.' : 'پاس ورڈ مماثل نہیں ہیں۔';
 
@@ -955,16 +1416,25 @@ export function PreAuthScreens({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <div>
                   <label className={LABEL_CLASS}>{t(lang, 'passwordLabel')} *</label>
                   <div className="relative">
                     <input
                       type={showRegPw ? 'text' : 'password'}
                       value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
+                      onChange={(e) => {
+                        setRegPassword(e.target.value);
+                        if (regErrors.password) {
+                          setRegErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.password;
+                            return next;
+                          });
+                        }
+                      }}
                       placeholder="••••••••"
-                      className={`${FIELD_CLASS} pe-9`}
+                      className={`${FIELD_CLASS} pe-9 ${regErrors.password ? 'border-[#9E2A2B] focus:border-[#9E2A2B]' : ''}`}
                     />
                     <button
                       type="button"
@@ -975,7 +1445,69 @@ export function PreAuthScreens({
                       {showRegPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
-                  {regErrors.password && <p className="text-[11px] text-[#9E2A2B] mt-1">{regErrors.password}</p>}
+
+                  {/* Password Strength Meter (Simple -> Strong) directly under Password */}
+                  <div className="mt-2 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="text-[#65716B] font-medium">
+                        {lang === 'en' ? 'Simple' : 'سادہ'}
+                      </span>
+                      <span className={`font-bold ${strength.textClass}`}>
+                        {lang === 'en' ? strength.levelEn : strength.levelUr}
+                      </span>
+                      <span className="text-[#65716B] font-medium">
+                        {lang === 'en' ? 'Strong' : 'مضبوط'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1" aria-label="Password strength">
+                      {[1, 2, 3, 4].map((bar) => (
+                        <div
+                          key={bar}
+                          className={`h-1.5 rounded-full transition-colors ${
+                            strength.score >= bar ? strength.barClass : 'bg-[#E6DFD1]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {[
+                        { ok: strength.hasLength, en: '8+ chars', ur: '8+ حروف' },
+                        { ok: strength.hasUpper, en: 'A-Z', ur: 'بڑے حرف' },
+                        { ok: strength.hasLower, en: 'a-z', ur: 'چھوٹے حرف' },
+                        { ok: strength.hasNumber, en: '0-9', ur: 'اعداد' },
+                        { ok: strength.hasSymbol, en: 'Symbol !@#', ur: 'علامت !@#' },
+                      ].map((rule) => (
+                        <span
+                          key={rule.en}
+                          className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium border ${
+                            rule.ok
+                              ? 'border-emerald-200 bg-emerald-50 text-[#183F32]'
+                              : 'border-[#E6DFD1] bg-[#F7F5EF] text-[#65716B]'
+                          }`}
+                        >
+                          {rule.ok ? <CheckCircle2 className="w-2.5 h-2.5 shrink-0" /> : null}
+                          {lang === 'en' ? rule.en : rule.ur}
+                        </span>
+                      ))}
+                    </div>
+                    {regPassword.length > 0 && strength.isStrong && (
+                      <p className="text-[11px] font-semibold text-[#183F32] flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        {lang === 'en' ? 'Strong password accepted.' : 'مضبوط پاس ورڈ قبول کر لیا گیا۔'}
+                      </p>
+                    )}
+                    {regPassword.length > 0 && !strength.isStrong && !regErrors.password && (
+                      <p className="text-[11px] text-[#9E2A2B]">
+                        {lang === 'en'
+                          ? 'Re-enter a strong password mixing letters, numbers & symbols.'
+                          : 'حروف، اعداد اور علامات ملا کر مضبوط پاس ورڈ درج کریں۔'}
+                      </p>
+                    )}
+                  </div>
+
+                  {regErrors.password && (
+                    <p className="text-[11px] font-medium text-[#9E2A2B] mt-1.5">{regErrors.password}</p>
+                  )}
                 </div>
                 <div>
                   <label className={LABEL_CLASS}>{t(lang, 'confirmPasswordLabel')} *</label>
@@ -999,24 +1531,6 @@ export function PreAuthScreens({
                   {regErrors.confirm && <p className="text-[11px] text-[#9E2A2B] mt-1">{regErrors.confirm}</p>}
                 </div>
               </div>
-
-              {regPassword.length > 0 && (
-                <div className="space-y-1">
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {[1, 2, 3, 4].map((bar) => (
-                      <div
-                        key={bar}
-                        className={`h-1 rounded-full ${
-                          strength.score >= bar ? 'bg-[#183F32]' : 'bg-[#E6DFD1]'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-[#65716B]">
-                    {lang === 'en' ? strength.labelEn : strength.labelUr}
-                  </p>
-                </div>
-              )}
 
               {authError && (
                 <p className="text-xs text-[#9E2A2B] bg-[#9E2A2B]/5 border border-[#9E2A2B]/20 rounded-lg p-2.5">

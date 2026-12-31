@@ -23,6 +23,7 @@ import {
   createAdminAnnouncement,
   getExpenseMonthKey,
   getMonthKeyFromMs,
+  markAdminNotificationRead,
   replyToSupportTicket,
   saveAdminSettings,
   sendAdminCustomerNotification,
@@ -379,29 +380,68 @@ export const AdminNotificationsSection: React.FC<{
                   <th className="px-4 py-2.5">Channel</th>
                   <th className="px-4 py-2.5">Message / Template</th>
                   <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6DFD1]/70">
                 {filteredLogs.slice(0, 50).map((n) => {
                   const recipient = userById.get(n.ownerId);
                   const status = n.deliveryStatus || (n.read ? 'read' : 'delivered');
+                  const isHoldAlert = n.eventType === 'account_login_hold';
+                  const isContactAlert = n.eventType === 'contact_administrator_request';
+                  const isSpecialAdminAlert = isHoldAlert || isContactAlert;
+                  const recipientLabel = recipient
+                    ? recipient.fullName
+                    : isHoldAlert
+                      ? 'Admin Security'
+                      : isContactAlert
+                        ? 'Admin Support'
+                        : n.ownerId.slice(0, 10);
                   return (
-                    <tr key={n.id} className="hover:bg-[#F7F5EF]/60">
-                      <td className="px-4 py-2.5 text-[#65716B]">{n.createdAt}</td>
-                      <td className="px-4 py-2.5 font-medium text-[#1F2623]">
-                        {recipient ? recipient.fullName : n.ownerId.slice(0, 10)}
+                    <tr
+                      key={n.id}
+                      className={
+                        isHoldAlert && !n.read
+                          ? 'bg-rose-50/40 hover:bg-rose-50/70'
+                          : isContactAlert && !n.read
+                            ? 'bg-amber-50/40 hover:bg-amber-50/70'
+                            : 'hover:bg-[#F7F5EF]/60'
+                      }
+                    >
+                      <td className="px-4 py-2.5 text-[#65716B] whitespace-nowrap">{n.createdAt}</td>
+                      <td className="px-4 py-2.5 font-medium text-[#1F2623] whitespace-nowrap">
+                        {recipientLabel}
                       </td>
-                      <td className="px-4 py-2.5 uppercase text-[10px] font-semibold text-[#183F32]">
+                      <td className="px-4 py-2.5 uppercase text-[10px] font-semibold text-[#183F32] whitespace-nowrap">
                         {n.channel.replace('_', ' ')}
                       </td>
                       <td className="px-4 py-2.5">
-                        <p className="font-semibold text-[#1F2623]">{n.titleEn}</p>
-                        <p className="max-w-md truncate text-[11px] text-[#65716B]">{n.bodyEn}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isHoldAlert ? (
+                            <span className="inline-flex rounded border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-rose-800">
+                              Account On Hold
+                            </span>
+                          ) : isContactAlert ? (
+                            <span className="inline-flex rounded border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-amber-900">
+                              Contact Admin
+                            </span>
+                          ) : null}
+                          <p className="font-semibold text-[#1F2623]">{n.titleEn}</p>
+                        </div>
+                        <p
+                          className={
+                            isSpecialAdminAlert
+                              ? 'max-w-lg whitespace-pre-wrap break-words text-[11px] text-[#414B47] mt-0.5'
+                              : 'max-w-md truncate text-[11px] text-[#65716B]'
+                          }
+                        >
+                          {n.bodyEn}
+                        </p>
                         {n.failureReason ? (
                           <p className="text-[10px] text-rose-700">Error: {n.failureReason}</p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-2.5 whitespace-nowrap">
                         <span
                           className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-semibold capitalize ${
                             status === 'failed'
@@ -413,6 +453,27 @@ export const AdminNotificationsSection: React.FC<{
                         >
                           {status.replace(/_/g, ' ')}
                         </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        {!n.read && isSpecialAdminAlert ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await markAdminNotificationRead(n.id);
+                                await onRefresh();
+                                onToast('Notification marked as read.');
+                              } catch {
+                                onToast('Could not update notification status.');
+                              }
+                            }}
+                            className="inline-flex h-7 items-center rounded-md border border-[#183F32] bg-white px-2.5 text-[10.5px] font-semibold text-[#183F32] hover:bg-[#EFE8D8]"
+                          >
+                            Mark Read
+                          </button>
+                        ) : (
+                          <span className="text-[10.5px] text-[#65716B]">—</span>
+                        )}
                       </td>
                     </tr>
                   );

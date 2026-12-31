@@ -418,8 +418,18 @@ export const AdminApp: React.FC<{
   ).length;
   const openTicketsCount = snapshot.supportTickets.filter((t) => t.status !== 'resolved').length;
   const pendingReviewsCount = snapshot.pendingReviews.length;
+  const unreadAdminAlerts = snapshot.notifications.filter(
+    (n) =>
+      (n.eventType === 'account_login_hold' || n.eventType === 'contact_administrator_request') &&
+      !n.read,
+  );
+  const unreadAdminAlertsCount = unreadAdminAlerts.length;
   const totalActionAlerts =
-    pendingUsersCount + pendingGravesCount + openTicketsCount + pendingReviewsCount;
+    pendingUsersCount +
+    pendingGravesCount +
+    openTicketsCount +
+    pendingReviewsCount +
+    unreadAdminAlertsCount;
 
   const globalSearchResults = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
@@ -748,7 +758,9 @@ export const AdminApp: React.FC<{
                     ? openTicketsCount
                     : item.id === 'landing_content'
                       ? pendingReviewsCount
-                      : 0;
+                      : item.id === 'notifications'
+                        ? unreadAdminAlertsCount
+                        : 0;
 
             return (
               <button
@@ -1066,6 +1078,54 @@ export const AdminApp: React.FC<{
                         {openTicketsCount}
                       </span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSection('notifications');
+                        setNotifPopoverOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-[#F7F5EF]"
+                    >
+                      <span className="font-medium text-[#1F2623]">Account Hold & Admin Messages</span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-bold tabular-nums ${
+                          unreadAdminAlertsCount > 0
+                            ? 'bg-rose-50 text-rose-700'
+                            : 'bg-[#EFE8D8] text-[#183F32]'
+                        }`}
+                      >
+                        {unreadAdminAlertsCount}
+                      </span>
+                    </button>
+                    {unreadAdminAlerts.slice(0, 4).map((alert) => {
+                      const isHold = alert.eventType === 'account_login_hold';
+                      return (
+                        <button
+                          key={`admin-alert-${alert.id}`}
+                          type="button"
+                          onClick={() => {
+                            setActiveSection('notifications');
+                            setNotifPopoverOpen(false);
+                          }}
+                          className={`flex w-full flex-col gap-0.5 px-4 py-2 text-left ${
+                            isHold
+                              ? 'bg-rose-50/50 hover:bg-rose-50'
+                              : 'bg-amber-50/50 hover:bg-amber-50'
+                          }`}
+                        >
+                          <span
+                            className={`truncate font-semibold ${
+                              isHold ? 'text-rose-800' : 'text-[#183F32]'
+                            }`}
+                          >
+                            {alert.titleEn}
+                          </span>
+                          <span className="truncate text-[11px] text-[#65716B]">
+                            {alert.bodyEn}
+                          </span>
+                        </button>
+                      );
+                    })}
                     <button
                       type="button"
                       onClick={() => {

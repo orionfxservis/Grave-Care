@@ -679,7 +679,10 @@ function GraveCareApp() {
   }, [hydrateCloudUser, lang, replaceRoot]);
 
   const handleEmailSignIn = useCallback(
-    async (email: string, password: string) => {
+    async (
+      email: string,
+      password: string,
+    ): Promise<{ ok: boolean; isCredentialError?: boolean }> => {
       setAuthLoading(true);
       setAuthError(null);
       try {
@@ -691,7 +694,9 @@ function GraveCareApp() {
           cred.user.emailVerified,
         );
         replaceRoot({ name: 'home' });
+        return { ok: true };
       } catch (err) {
+        const code = (err as { code?: string })?.code || '';
         const msg = err instanceof Error ? err.message : '';
         if (msg.includes('operation-not-allowed') || msg.includes('configuration-not-found')) {
           setAuthError(
@@ -699,13 +704,30 @@ function GraveCareApp() {
               ? 'Email/Password sign-in is not yet enabled in Firebase Console. Please use "Continue with Google".'
               : 'فائربیس کنسول میں ای میل پاس ورڈ ابھی فعال نہیں ہے۔ براہِ کرم گوگل سے سائن ان کریں۔',
           );
-        } else {
+          return { ok: false, isCredentialError: false };
+        }
+        const isCredentialError =
+          code === 'auth/invalid-credential' ||
+          code === 'auth/wrong-password' ||
+          code === 'auth/user-not-found' ||
+          code === 'auth/invalid-email' ||
+          msg.includes('invalid-credential') ||
+          msg.includes('wrong-password') ||
+          msg.includes('user-not-found');
+        if (code === 'auth/too-many-requests' || msg.includes('too-many-requests')) {
           setAuthError(
             lang === 'en'
-              ? 'Invalid email or password. Please verify your credentials or continue with Google.'
-              : 'غلط ای میل یا پاس ورڈ۔ براہِ کرم دوبارہ کوشش کریں یا گوگل سے سائن ان کریں۔',
+              ? 'Account in Hold. Contact System Administrator'
+              : 'اکاؤنٹ ہولڈ پر ہے، سسٹم ایڈمنسٹریٹر سے رابطہ کریں۔',
           );
+          return { ok: false, isCredentialError: true };
         }
+        setAuthError(
+          lang === 'en'
+            ? 'Invalid email or password. Please verify your credentials.'
+            : 'غلط ای میل یا پاس ورڈ۔ براہِ کرم درست تفصیلات درج کریں۔',
+        );
+        return { ok: false, isCredentialError };
       } finally {
         setAuthLoading(false);
       }
