@@ -34,8 +34,10 @@ import {
   AdminCaretaker,
   AdminCemetery,
   AdminCustomerConsent,
+  AdminNavSection,
   AdminNotificationRecord,
   AdminPaymentRecord,
+  AdminPermissionsMap,
   AdminSettings,
   AdminSupportTicket,
   BookingRecord,
@@ -43,6 +45,7 @@ import {
   BookingStatus,
   CareService,
   CustomerProfile,
+  DelegatedAdminRecord,
   ExpenseHead,
   ExpenseRecord,
   GraveDocumentMeta,
@@ -213,20 +216,77 @@ export function isAuthorizedAdminEmail(email: string | null | undefined): boolea
   return AUTHORIZED_ADMIN_EMAILS.some((allowed) => allowed.toLowerCase() === normalized);
 }
 
-export async function checkIsAdminAccount(uid: string, email: string | null | undefined): Promise<boolean> {
-  if (isAuthorizedAdminEmail(email)) return true;
+export const ADMIN_SECTION_CATALOG: Array<{ id: AdminNavSection; label: string; group: string }> = [
+  { id: 'overview', label: 'Dashboard Overview', group: 'Core' },
+  { id: 'users', label: 'Manage Users', group: 'Core' },
+  { id: 'services', label: 'Manage Services', group: 'Operations' },
+  { id: 'sessions', label: 'Upcoming Visiting Sessions', group: 'Operations' },
+  { id: 'bookings', label: 'Manage Bookings', group: 'Operations' },
+  { id: 'cemeteries', label: 'Manage Cemeteries', group: 'Operations' },
+  { id: 'caretakers', label: 'Manage Caretakers', group: 'Operations' },
+  { id: 'grave_verification', label: 'Grave Verification', group: 'Operations' },
+  { id: 'payments', label: 'Manage Payments', group: 'Finance' },
+  { id: 'expenses', label: 'Expenses', group: 'Finance' },
+  { id: 'expense_heads', label: 'Expense Heads', group: 'Finance' },
+  { id: 'reports', label: 'Reports & Analytics', group: 'Finance' },
+  { id: 'notifications', label: 'Notifications & Announcements', group: 'Communication' },
+  { id: 'support', label: 'Customer Support', group: 'Communication' },
+  { id: 'landing_content', label: 'Website Content', group: 'Website & System' },
+  { id: 'settings', label: 'Admin Settings', group: 'Website & System' },
+];
+
+export interface AdminAccessContext {
+  allowed: boolean;
+  isSuperAdmin: boolean;
+  permissions: AdminPermissionsMap;
+}
+
+export async function getCurrentAdminAccess(
+  uid: string,
+  email: string | null | undefined,
+): Promise<AdminAccessContext> {
+  if (isAuthorizedAdminEmail(email)) {
+    return { allowed: true, isSuperAdmin: true, permissions: {} };
+  }
   try {
     const [snapAdmins, snapAdminUsers] = await Promise.all([
       getDoc(doc(db, 'admins', uid)).catch(() => null),
       getDoc(doc(db, 'admin_users', uid)).catch(() => null),
     ]);
-    return Boolean(
-      (snapAdmins && snapAdmins.exists()) ||
-        (snapAdminUsers && snapAdminUsers.exists() && snapAdminUsers.data()?.active !== false),
-    );
+    if (snapAdmins && snapAdmins.exists()) {
+      return { allowed: true, isSuperAdmin: true, permissions: {} };
+    }
+    if (snapAdminUsers && snapAdminUsers.exists() && snapAdminUsers.data()?.active !== false) {
+      const rawPerms = (snapAdminUsers.data()?.permissions || {}) as Record<
+        string,
+        { read?: boolean; edit?: boolean }
+      >;
+      const normalized: AdminPermissionsMap = {};
+      for (const sec of ADMIN_SECTION_CATALOG) {
+        const entry = rawPerms[sec.id];
+        if (entry && (entry.read || entry.edit)) {
+          normalized[sec.id] = {
+            read: Boolean(entry.read || entry.edit),
+            edit: Boolean(entry.edit),
+          };
+        }
+      }
+      const hasAny = Object.keys(normalized).length > 0;
+      return {
+        allowed: hasAny,
+        isSuperAdmin: false,
+        permissions: normalized,
+      };
+    }
+    return { allowed: false, isSuperAdmin: false, permissions: {} };
   } catch {
-    return false;
+    return { allowed: false, isSuperAdmin: false, permissions: {} };
   }
+}
+
+export async function checkIsAdminAccount(uid: string, email: string | null | undefined): Promise<boolean> {
+  const access = await getCurrentAdminAccess(uid, email);
+  return access.allowed;
 }
 
 /**
@@ -243,6 +303,7 @@ export function subscribeAdminLiveUpdates(onRemoteChange: () => void): Unsubscri
     'supportTickets',
     'notifications',
     'public_reviews',
+    'admin_users',
   ];
   let timer: number | null = null;
   const trigger = () => {
@@ -319,6 +380,7 @@ export interface AdminDashboardSnapshot {
   announcements: AdminAnnouncement[];
   supportTickets: AdminSupportTicket[];
   pendingReviews: PublicCustomerReview[];
+  adminUsers: DelegatedAdminRecord[];
   auditLogs: AdminAuditLog[];
   settings: AdminSettings;
 }
@@ -362,6 +424,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
     ticketsSnapA,
     ticketsSnapB,
     reviewsSnap,
+    adminUsersSnap,
     auditSnap,
     settingsSnap,
   ] = await Promise.all([
@@ -384,6 +447,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
     safeGetDocs('supportTickets', 200),
     safeGetDocs('support_tickets', 200),
     safeGetDocs('public_reviews', 100),
+    safeGetDocs('admin_users', 200),
     safeGetDocs('audit_logs', 200),
     getDoc(doc(db, 'admin_settings', 'global')).catch(() => null),
   ]);
@@ -961,6 +1025,36 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
         .sort((a, b) => b.reviewDate.localeCompare(a.reviewDate))
     : [];
 
+  const adminUsers: DelegatedAdminRecord[] = adminUsersSnap
+    ? adminUsersSnap.docs.map((d) => {
+        const data = d.data() as Record<string, unknown>;
+        const rawPerms = (data.permissions || {}) as Record<
+          string,
+          { read?: boolean; edit?: boolean }
+        >;
+        const permissions: AdminPermissionsMap = {};
+        for (const sec of ADMIN_SECTION_CATALOG) {
+          const entry = rawPerms[sec.id];
+          if (entry && (entry.read || entry.edit)) {
+            permissions[sec.id] = {
+              read: Boolean(entry.read || entry.edit),
+              edit: Boolean(entry.edit),
+            };
+          }
+        }
+        return {
+          uid: String(data.uid || d.id),
+          email: String(data.email || ''),
+          fullName: String(data.fullName || 'Delegated User'),
+          role: 'delegated_admin',
+          active: data.active !== false,
+          permissions,
+          updatedBy: String(data.updatedBy || ''),
+          updatedAt: data.updatedAt ? formatDate(data.updatedAt) : '—',
+        };
+      })
+    : [];
+
   return {
     users,
     customerConsents,
@@ -979,6 +1073,7 @@ export async function fetchAllAdminData(): Promise<AdminDashboardSnapshot> {
     announcements,
     supportTickets,
     pendingReviews,
+    adminUsers,
     auditLogs,
     settings,
   };
@@ -1206,6 +1301,63 @@ export async function sendAdminUserPasswordReset(params: {
     resourcePath: params.userUid ? `customers/${params.userUid}` : `users/${cleanEmail}`,
     details: `Password reset email sent to ${cleanEmail}`,
   });
+}
+
+export async function saveAdminUserRights(params: {
+  user: CustomerProfile;
+  permissions: AdminPermissionsMap;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<{ revoked: boolean; sectionsCount: number }> {
+  const cleanPerms: Record<string, { read: boolean; edit: boolean }> = {};
+  for (const sec of ADMIN_SECTION_CATALOG) {
+    const entry = params.permissions[sec.id];
+    if (entry && (entry.read || entry.edit)) {
+      cleanPerms[sec.id] = {
+        read: Boolean(entry.read || entry.edit),
+        edit: Boolean(entry.edit),
+      };
+    }
+  }
+  const sectionsCount = Object.keys(cleanPerms).length;
+  const targetRef = doc(db, 'admin_users', params.user.uid);
+
+  if (sectionsCount === 0) {
+    await deleteDoc(targetRef).catch(() => {});
+    await appendAdminAuditLog({
+      actorId: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'USER_ADMIN_RIGHTS_REVOKED',
+      resourcePath: `admin_users/${params.user.uid}`,
+      details: `Revoked all delegated admin rights for ${params.user.email}`,
+    });
+    return { revoked: true, sectionsCount: 0 };
+  }
+
+  await setDoc(targetRef, {
+    uid: params.user.uid,
+    email: clamp(params.user.email, 180),
+    fullName: clamp(params.user.fullName || 'Delegated User', 140),
+    role: 'delegated_admin',
+    active: true,
+    permissions: cleanPerms,
+    updatedBy: clamp(params.adminEmail || params.adminUid, 160),
+    updatedAt: serverTimestamp(),
+  });
+
+  const summary = Object.entries(cleanPerms)
+    .map(([k, v]) => `${k}:${v.edit ? 'edit' : 'read'}`)
+    .join(', ');
+
+  await appendAdminAuditLog({
+    actorId: params.adminUid,
+    actorEmail: params.adminEmail,
+    action: 'USER_ADMIN_RIGHTS_UPDATED',
+    resourcePath: `admin_users/${params.user.uid}`,
+    details: `Assigned admin rights for ${params.user.email}: ${summary}`,
+  });
+
+  return { revoked: false, sectionsCount };
 }
 
 /**

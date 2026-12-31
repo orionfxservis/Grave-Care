@@ -40,14 +40,19 @@ import {
 import { auth, googleProvider } from '../lib/firebase';
 import {
   AdminDashboardSnapshot,
-  checkIsAdminAccount,
   deleteRejectedCustomerAccount,
   fetchAllAdminData,
+  getCurrentAdminAccess,
   isAuthorizedAdminEmail,
   reviewCustomerAccount,
   subscribeAdminLiveUpdates,
 } from '../lib/adminFirestoreService';
-import { AccountStatus, AdminNavSection, CustomerProfile } from '../types/app';
+import {
+  AccountStatus,
+  AdminNavSection,
+  AdminPermissionsMap,
+  CustomerProfile,
+} from '../types/app';
 import { AdminOverviewSection } from './AdminOverviewSection';
 import { AdminUsersSection } from './AdminUsersSection';
 import {
@@ -193,6 +198,7 @@ const EMPTY_SNAPSHOT: AdminDashboardSnapshot = {
   announcements: [],
   supportTickets: [],
   pendingReviews: [],
+  adminUsers: [],
   auditLogs: [],
   customerConsents: [],
   settings: {
@@ -213,6 +219,8 @@ export const AdminApp: React.FC<{
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [adminPermissions, setAdminPermissions] = useState<AdminPermissionsMap>({});
 
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -256,15 +264,28 @@ export const AdminApp: React.FC<{
       setAuthUser(user);
       if (!user) {
         setIsAdmin(false);
+        setIsSuperAdmin(false);
+        setAdminPermissions({});
         setSnapshot(EMPTY_SNAPSHOT);
         setSelectedUser(null);
         setAuthChecking(false);
         return;
       }
-      const allowed = user.emailVerified && (await checkIsAdminAccount(user.uid, user.email));
-      setIsAdmin(allowed);
+      if (!user.emailVerified) {
+        setIsAdmin(false);
+        setIsSuperAdmin(false);
+        setAdminPermissions({});
+        setAuthChecking(false);
+        setSnapshot(EMPTY_SNAPSHOT);
+        setSelectedUser(null);
+        return;
+      }
+      const access = await getCurrentAdminAccess(user.uid, user.email);
+      setIsAdmin(access.allowed);
+      setIsSuperAdmin(access.isSuperAdmin);
+      setAdminPermissions(access.permissions);
       setAuthChecking(false);
-      if (allowed) {
+      if (access.allowed) {
         await refreshData();
       } else {
         setSnapshot(EMPTY_SNAPSHOT);
@@ -281,6 +302,19 @@ export const AdminApp: React.FC<{
       refreshData().catch(() => {});
     });
   }, [isAdmin, authUser, refreshData]);
+
+  // Redirect delegated users automatically to their first allowed section
+  useEffect(() => {
+    if (!isAdmin || isSuperAdmin) return;
+    const perm = adminPermissions[activeSection];
+    if (perm?.read || perm?.edit) return;
+    const firstAllowed = NAV_ITEMS.find(
+      (item) => adminPermissions[item.id]?.read || adminPermissions[item.id]?.edit,
+    );
+    if (firstAllowed) {
+      setActiveSection(firstAllowed.id);
+    }
+  }, [isAdmin, isSuperAdmin, adminPermissions, activeSection]);
 
   const handleEmailSignIn = async (e: React.FormEvent): Promise<boolean> => {
     e.preventDefault();
@@ -337,9 +371,13 @@ export const AdminApp: React.FC<{
     try {
       await authUser.reload();
       await authUser.getIdToken(true);
-      const allowed = authUser.emailVerified && (await checkIsAdminAccount(authUser.uid, authUser.email));
-      setIsAdmin(allowed);
-      if (allowed) {
+      const access = authUser.emailVerified
+        ? await getCurrentAdminAccess(authUser.uid, authUser.email)
+        : { allowed: false, isSuperAdmin: false, permissions: {} };
+      setIsAdmin(access.allowed);
+      setIsSuperAdmin(access.isSuperAdmin);
+      setAdminPermissions(access.permissions);
+      if (access.allowed) {
         await refreshData();
         showToast('Administrator email verified and connected.');
       } else if (!authUser.emailVerified) {
@@ -746,7 +784,11 @@ export const AdminApp: React.FC<{
               Menu
             </p>
           ) : null}
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => {
+            if (isSuperAdmin) return true;
+            const perm = adminPermissions[item.id];
+            return Boolean(perm?.read || perm?.edit);
+          }).map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             const badge =
@@ -1204,6 +1246,41 @@ export const AdminApp: React.FC<{
             activeSection === 'sessions' ? 'flex min-h-0 flex-col overflow-hidden' : ''
           }`}
         >
+          {!isSuperAdmin && !adminPermissions[activeSection]?.edit ? (
+            <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+              <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+              <span>
+                <strong>Read-Only Access:</strong> You can view this section, but Edit permission
+                has not been granted by the administrator.
+              </span>
+            </div>
+          ) : null}
+
+          {!isSuperAdmin &&
+          !adminPermissions[activeSection]?.read &&
+          !adminPermissions[activeSection]?.edit ? (
+            <div className="rounded-2xl border border-[#E6DFD1] bg-white p-8 text-center space-y-2">
+              <Lock className="mx-auto h-6 w-6 text-amber-600" />
+              <h3 className="text-sm font-bold text-[#183F32]">Access Not Assigned</h3>
+              <p className="text-xs text-[#65716B]">
+                Please select one of your assigned sections from the menu or contact the system
+                administrator.
+              </p>
+            </div>
+          ) : null}
+
+          {(isSuperAdmin ||
+            adminPermissions[activeSection]?.read ||
+            adminPermissions[activeSection]?.edit) && (
+            <div
+              className={`${
+                activeSection === 'sessions' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : ''
+              } ${
+                !isSuperAdmin && !adminPermissions[activeSection]?.edit
+                  ? 'select-text [&_button[type=submit]]:opacity-45 [&_button[type=submit]]:pointer-events-none'
+                  : ''
+              }`}
+            >
           {activeSection === 'overview' && (
             <AdminOverviewSection
               data={snapshot}
@@ -1225,6 +1302,7 @@ export const AdminApp: React.FC<{
             <AdminUsersSection
               data={snapshot}
               actor={actor}
+              isSuperAdmin={isSuperAdmin}
               selectedUser={selectedUser}
               onSelectUser={setSelectedUser}
               onReviewAccount={handleReviewUserAccount}
@@ -1348,6 +1426,8 @@ export const AdminApp: React.FC<{
               onRefresh={refreshData}
               onToast={showToast}
             />
+          )}
+            </div>
           )}
         </main>
       </div>

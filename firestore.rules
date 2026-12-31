@@ -43,6 +43,15 @@ service cloud.firestore {
       );
     }
 
+    function isSuperAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'iMFaisalHussain@gmail.com' ||
+        request.auth.token.email == 'imfaisalhussain@gmail.com' ||
+        request.auth.token.email == 'admin@orionfx.net'
+      );
+    }
+
     function isBoundedString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -1008,7 +1017,18 @@ service cloud.firestore {
     match /admin_users/{adminId} {
       allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if false;
+      allow create, update: if isSuperAdmin() &&
+        isValidId(adminId) &&
+        incoming().uid == adminId &&
+        isBoundedString(incoming().email, 3, 180) &&
+        isBoundedString(incoming().fullName, 1, 140) &&
+        incoming().role == 'delegated_admin' &&
+        incoming().active is bool &&
+        incoming().permissions is map &&
+        incoming().permissions.size() <= 20 &&
+        isBoundedString(incoming().updatedBy, 1, 160) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSuperAdmin() && isValidId(adminId);
     }
 
     // Active Customer Profiles (/users) + Canonical Customer Registration Table (/customers)

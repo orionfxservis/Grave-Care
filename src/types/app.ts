@@ -479,6 +479,24 @@ export type AdminNavSection =
   | 'landing_content'
   | 'settings';
 
+export interface AdminSectionPermission {
+  read: boolean;
+  edit: boolean;
+}
+
+export type AdminPermissionsMap = Partial<Record<AdminNavSection, AdminSectionPermission>>;
+
+export interface DelegatedAdminRecord {
+  uid: string;
+  email: string;
+  fullName: string;
+  role: 'delegated_admin';
+  active: boolean;
+  permissions: AdminPermissionsMap;
+  updatedBy: string;
+  updatedAt: string;
+}
+
 export interface PaymentRefundEntry {
   refundRef: string;
   amountPkr: number;
