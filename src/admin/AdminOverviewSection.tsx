@@ -271,7 +271,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
   return (
     <div className="space-y-6">
       {/* 12 Real-Time KPI Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {summaryCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -279,20 +279,27 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
               key={card.label}
               type="button"
               onClick={() => onNavigate(card.target)}
-              className="group flex flex-col justify-between rounded-2xl border border-[#E6DFD1] bg-white p-4 text-left transition hover:border-[#183F32]/45 hover:shadow-xs"
+              className="group flex flex-col justify-between rounded-xl border border-[#E6DFD1] bg-white px-3.5 py-2.5 text-left transition hover:border-[#183F32]/45 hover:shadow-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E6DFD1] bg-[#EFE8D8]/70 text-[#183F32] group-hover:bg-[#183F32] group-hover:text-[#F7F5EF] transition-colors">
-                  <Icon className="h-4 w-4" />
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E6DFD1] bg-[#EFE8D8]/70 text-[#183F32] transition-colors group-hover:bg-[#183F32] group-hover:text-[#F7F5EF]">
+                  <Icon className="h-3.5 w-3.5" />
                 </span>
                 <span className="text-[11px] font-medium text-[#65716B] group-hover:text-[#183F32]">
                   View →
                 </span>
               </div>
-              <div className="mt-3">
-                <p className="text-[12px] font-medium text-[#65716B]">{card.label}</p>
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[12px] font-semibold leading-tight text-[#414B47]">
+                    {card.label}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10.5px] leading-tight text-[#65716B]/85">
+                    {card.sub}
+                  </p>
+                </div>
                 <p
-                  className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${
+                  className={`shrink-0 whitespace-nowrap text-right text-lg font-bold leading-none tracking-tight tabular-nums ${
                     card.tone === 'amber'
                       ? 'text-amber-700'
                       : card.tone === 'green'
@@ -302,7 +309,6 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                 >
                   {card.value}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#65716B]/85">{card.sub}</p>
               </div>
             </button>
           );
