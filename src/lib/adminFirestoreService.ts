@@ -16,7 +16,8 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth, db } from './firebase';
 import {
   type AdditionalChargeConfig,
   type AdditionalChargePricingMode,
@@ -25,6 +26,7 @@ import {
   RECOMMENDED_ADDITIONAL_CHARGES,
 } from '../data/servicesCatalog';
 import { requestAuthorizedGatewayRefund } from './apiClient';
+import { formatSessionDateEn, formatSessionDateUr } from './sessionDates';
 import {
   AccountStatus,
   AdminAnnouncement,
@@ -1130,6 +1132,82 @@ export async function reviewCustomerAccount(params: {
   });
 }
 
+export async function updateAdminCustomerProfile(params: {
+  user: CustomerProfile;
+  updates: {
+    fullName: string;
+    countryCode: string;
+    mobileNumber: string;
+    internationalMobileNumber?: string;
+    whatsappNumber: string;
+    countryOfResidence: string;
+    preferredLanguage: 'en' | 'ur';
+    accountStatus: AccountStatus;
+    accountStatusNote?: string;
+  };
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const fullName = clamp(params.updates.fullName, 120);
+  if (fullName.length < 2) {
+    throw new Error('Full name must be at least 2 characters.');
+  }
+  const payload = {
+    fullName,
+    countryCode: clamp(params.updates.countryCode, 12),
+    mobileNumber: clamp(params.updates.mobileNumber, 32),
+    internationalMobileNumber: clamp(params.updates.internationalMobileNumber, 32),
+    whatsappNumber: clamp(params.updates.whatsappNumber, 32),
+    countryOfResidence: clamp(params.updates.countryOfResidence, 80),
+    preferredLanguage: params.updates.preferredLanguage === 'ur' ? 'ur' : 'en',
+    accountStatus: params.updates.accountStatus,
+    accountStatusNote: clamp(params.updates.accountStatusNote, 500),
+    reviewedBy: clamp(params.adminEmail || params.adminUid, 128),
+    reviewedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const results = await Promise.allSettled([
+    updateDoc(doc(db, 'customers', params.user.uid), payload),
+    updateDoc(doc(db, 'users', params.user.uid), payload),
+  ]);
+  const bothFailed = results.every((r) => r.status === 'rejected');
+  if (bothFailed) {
+    const firstErr = results[0].status === 'rejected' ? results[0].reason : null;
+    throw firstErr instanceof Error
+      ? firstErr
+      : new Error('Could not update user profile. Please verify admin permissions.');
+  }
+
+  await appendAdminAuditLog({
+    actorId: params.adminUid,
+    actorEmail: params.adminEmail,
+    action: 'USER_PROFILE_UPDATED_BY_ADMIN',
+    resourcePath: `customers/${params.user.uid}`,
+    details: `Updated profile details for ${params.user.email} (${fullName})`,
+  });
+}
+
+export async function sendAdminUserPasswordReset(params: {
+  userEmail: string;
+  userUid?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const cleanEmail = params.userEmail.trim();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('This user does not have a valid email address for password reset.');
+  }
+  await sendPasswordResetEmail(auth, cleanEmail);
+  await appendAdminAuditLog({
+    actorId: params.adminUid,
+    actorEmail: params.adminEmail,
+    action: 'USER_PASSWORD_RESET_SENT',
+    resourcePath: params.userUid ? `customers/${params.userUid}` : `users/${cleanEmail}`,
+    details: `Password reset email sent to ${cleanEmail}`,
+  });
+}
+
 /**
  * Permanently deletes a rejected customer's profile and ID records from Firestore
  * (`customers/{uid}`, `users/{uid}`, optional `customer_consents/{uid}`, and
@@ -1672,15 +1750,8 @@ export async function saveAdminSession(params: {
   adminUid: string;
   adminEmail: string;
 }): Promise<string> {
-  const parsedDate = params.dateIso ? new Date(`${params.dateIso}T09:00:00`) : new Date();
-  const displayDateEn = Number.isNaN(parsedDate.getTime())
-    ? params.dateIso
-    : parsedDate.toLocaleDateString('en-GB', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
+  const displayDateEn = formatSessionDateEn(params.dateIso, params.dateIso);
+  const displayDateUr = formatSessionDateUr(params.dateIso, displayDateEn);
   const totalCapacity = params.timeSlots.reduce((acc, s) => acc + Number(s.capacity || 0), 0);
   const totalBooked = params.timeSlots.reduce((acc, s) => acc + Number(s.bookedCount || 0), 0);
   const slotsRemaining = Math.max(0, totalCapacity - totalBooked);
@@ -1709,7 +1780,7 @@ export async function saveAdminSession(params: {
     city: clamp(params.city || 'Karachi', 60),
     dateIso: clamp(params.dateIso, 20),
     displayDateEn,
-    displayDateUr: displayDateEn,
+    displayDateUr,
     startTime: clamp(params.startTime, 20),
     endTime: clamp(params.endTime, 20),
     bookingOpensAt: clamp(params.bookingOpensAt, 32),
@@ -1999,15 +2070,11 @@ export async function updateAdminSessionLifecycle(params: {
     updates.status = 'cancelled';
     updates.cancellationReason = clamp(params.reason, 400);
   } else if (params.action === 'reschedule' && params.rescheduleFields) {
-    const parsedDate = new Date(`${params.rescheduleFields.dateIso}T09:00:00`);
-    const displayDateEn = Number.isNaN(parsedDate.getTime())
-      ? params.rescheduleFields.dateIso
-      : parsedDate.toLocaleDateString('en-GB', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        });
+    const displayDateEn = formatSessionDateEn(
+      params.rescheduleFields.dateIso,
+      params.rescheduleFields.dateIso,
+    );
+    const displayDateUr = formatSessionDateUr(params.rescheduleFields.dateIso, displayDateEn);
     const regenerated = generateSessionTimeSlots({
       startTime: params.rescheduleFields.startTime,
       endTime: params.rescheduleFields.endTime,
@@ -2017,7 +2084,7 @@ export async function updateAdminSessionLifecycle(params: {
     });
     updates.dateIso = clamp(params.rescheduleFields.dateIso, 20);
     updates.displayDateEn = displayDateEn;
-    updates.displayDateUr = displayDateEn;
+    updates.displayDateUr = displayDateUr;
     updates.startTime = clamp(params.rescheduleFields.startTime, 20);
     updates.endTime = clamp(params.rescheduleFields.endTime, 20);
     updates.bookingOpensAt = clamp(params.rescheduleFields.bookingOpensAt, 32);

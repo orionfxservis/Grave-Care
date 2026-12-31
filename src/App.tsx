@@ -246,6 +246,8 @@ function GraveCareApp() {
   const phoneConfirmationRef = useRef<ConfirmationResult | null>(null);
   const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
   const suppressAuthRedirectRef = useRef(false);
+  const firestoreSessionsLoadedRef = useRef(false);
+  const firestoreServicesLoadedRef = useRef(false);
 
   const [settings, setSettings] = useState<UserSettings>({
     currency: 'PKR',
@@ -296,13 +298,75 @@ function GraveCareApp() {
     window.localStorage.setItem('grave_care_lang', lang);
   }, [lang]);
 
-  // Startup Firestore connectivity check + dynamic server catalog hydration
+  // Startup Firestore connectivity check
   useEffect(() => {
     testFirestoreConnection();
+  }, []);
+
+  // Subscribe immediately on mount so both guests and signed-in customers see live Firestore sessions & services
+  const applyLiveSessions = useCallback((cloudSessions: VisitingSession[]) => {
+    firestoreSessionsLoadedRef.current = true;
+    setSessions(cloudSessions);
+    const firstOpen = cloudSessions.find((s) => s.status === 'open') ?? cloudSessions[0];
+    const firstSlot =
+      firstOpen?.timeSlots.find((sl) => sl.spotsLeft > 0) ?? firstOpen?.timeSlots[0];
+    setDraft((prev) => {
+      if (!firstOpen || !firstSlot) return prev;
+      const existing = cloudSessions.find((s) => s.id === prev.sessionId);
+      if (existing) {
+        const existingSlot =
+          existing.timeSlots.find((sl) => sl.id === prev.slotId) ?? existing.timeSlots[0];
+        if (!existingSlot) return prev;
+        if (
+          prev.sessionDate === existing.displayDateEn &&
+          prev.slotId === existingSlot.id &&
+          prev.timeSlot === existingSlot.labelEn
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          sessionDate: existing.displayDateEn,
+          slotId: existingSlot.id,
+          timeSlot: existingSlot.labelEn,
+        };
+      }
+      return {
+        ...prev,
+        sessionId: firstOpen.id,
+        sessionDate: firstOpen.displayDateEn,
+        slotId: firstSlot.id,
+        timeSlot: firstSlot.labelEn,
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    const bundledById = new Map(CARE_SERVICES.map((s) => [s.id, s.imageUrl]));
+    const unsubPublicServices = subscribePublishedServices((cloudServices) => {
+      if (cloudServices.length > 0) {
+        firestoreServicesLoadedRef.current = true;
+        setServices(
+          cloudServices.map((srv) => ({
+            ...srv,
+            imageUrl:
+              srv.imageUrl.startsWith('https://') || srv.imageUrl.startsWith('data:')
+                ? srv.imageUrl
+                : bundledById.get(srv.id) || CARE_SERVICES[0].imageUrl,
+          })),
+        );
+      }
+    });
+    const unsubPublicSessions = subscribePublishedSessions((cloudSessions) => {
+      if (cloudSessions.length > 0) {
+        applyLiveSessions(cloudSessions);
+      }
+    });
+
     fetchServerServices()
       .then((res) => {
+        if (firestoreServicesLoadedRef.current) return;
         if (res.services?.length) {
-          const bundledById = new Map(CARE_SERVICES.map((s) => [s.id, s.imageUrl]));
           setServices(
             res.services.map((srv) => {
               const isRemote =
@@ -320,6 +384,7 @@ function GraveCareApp() {
       });
     fetchServerSessions()
       .then((res) => {
+        if (firestoreSessionsLoadedRef.current) return;
         if (res.sessions?.length) {
           setSessions(res.sessions);
           const firstOpen = res.sessions.find((s) => s.status === 'open') ?? res.sessions[0];
@@ -339,7 +404,12 @@ function GraveCareApp() {
       .catch(() => {
         // Fallback to local sample visiting sessions
       });
-  }, []);
+
+    return () => {
+      unsubPublicServices();
+      unsubPublicSessions();
+    };
+  }, [applyLiveSessions]);
 
   const navigate = useCallback((next: ScreenRoute) => {
     setHistory((prev) => [...prev.slice(-24), next]);
@@ -478,7 +548,7 @@ function GraveCareApp() {
         );
       }
       if (cloudSessions.length > 0) {
-        setSessions(cloudSessions);
+        applyLiveSessions(cloudSessions);
       }
 
       const announcementAlerts: AppNotification[] = cloudAnnouncements.map((a) => ({
@@ -623,7 +693,7 @@ function GraveCareApp() {
     });
     const unsubSessions = subscribePublishedSessions((cloudSessions) => {
       if (cloudSessions.length > 0) {
-        setSessions(cloudSessions);
+        applyLiveSessions(cloudSessions);
       }
     });
     return () => {

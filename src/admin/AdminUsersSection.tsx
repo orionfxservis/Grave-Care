@@ -1,22 +1,38 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Download,
+  Eye,
   FileText,
   Globe,
   HelpCircle,
+  KeyRound,
   Landmark,
+  Lock,
   Mail,
   MessageSquare,
+  Pencil,
   Phone,
   Search,
+  Shield,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
+  User as UserIcon,
+  X,
   XCircle,
 } from 'lucide-react';
-import { AdminDashboardSnapshot } from '../lib/adminFirestoreService';
-import { AccountStatus, CustomerProfile } from '../types/app';
+import {
+  AdminDashboardSnapshot,
+  AUTHORIZED_ADMIN_EMAILS,
+  isAuthorizedAdminEmail,
+  sendAdminUserPasswordReset,
+  updateAdminCustomerProfile,
+} from '../lib/adminFirestoreService';
+import { COUNTRY_CODES } from '../data/catalog';
+import { AccountStatus, CustomerProfile, Language } from '../types/app';
 import {
   AccountStatusBadge,
   ADMIN_INPUT_CLS,
@@ -30,19 +46,50 @@ import {
   PaymentStatusBadge,
 } from './adminUi';
 
+interface AdminActor {
+  uid: string;
+  email: string;
+}
+
 interface AdminUsersSectionProps {
   data: AdminDashboardSnapshot;
+  actor: AdminActor;
   selectedUser: CustomerProfile | null;
   onSelectUser: (user: CustomerProfile | null) => void;
   onReviewAccount: (user: CustomerProfile, status: AccountStatus, note: string) => Promise<void>;
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string) => void;
   onOpenGraveVerification: () => void;
+}
+
+interface SystemAdminRow {
+  id: string;
+  name: string;
+  email: string;
+  roleLabel: string;
+  active: boolean;
+  isCurrent: boolean;
+  profile: CustomerProfile | null;
+}
+
+const ACTION_ICON_BTN =
+  'inline-flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-xs transition-transform hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
   data,
+  actor,
   selectedUser,
   onSelectUser,
   onReviewAccount,
+  onRefresh,
+  onToast,
   onOpenGraveVerification,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,19 +104,171 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Edit User Profile modal state
+  const [editUser, setEditUser] = useState<CustomerProfile | null>(null);
+  const [editForm, setEditForm] = useState({
+    fullName: '',
+    countryCode: '+92',
+    mobileNumber: '',
+    internationalMobileNumber: '',
+    whatsappNumber: '',
+    countryOfResidence: '',
+    preferredLanguage: 'en' as Language,
+    accountStatus: 'pending' as AccountStatus,
+    accountStatusNote: '',
+  });
+  const [editError, setEditError] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+
+  // Reset Password modal state
+  const [resetTarget, setResetTarget] = useState<{
+    name: string;
+    email: string;
+    uid?: string;
+    isAdmin?: boolean;
+  } | null>(null);
+  const [resetSending, setResetSending] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resetSentMsg, setResetSentMsg] = useState('');
+
+  useEffect(() => {
+    if (!modalState && !editUser && !resetTarget) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [modalState, editUser, resetTarget]);
+
+  const openEditModal = (user: CustomerProfile) => {
+    setEditUser(user);
+    setEditForm({
+      fullName: user.fullName || '',
+      countryCode: user.countryCode || '+92',
+      mobileNumber: user.mobileNumber || '',
+      internationalMobileNumber: user.internationalMobileNumber || '',
+      whatsappNumber: user.whatsappNumber || '',
+      countryOfResidence: user.countryOfResidence || '',
+      preferredLanguage: user.preferredLanguage === 'ur' ? 'ur' : 'en',
+      accountStatus: user.accountStatus || 'pending',
+      accountStatusNote: user.accountStatusNote || '',
+    });
+    setEditError('');
+  };
+
+  const openResetModal = (target: { name: string; email: string; uid?: string; isAdmin?: boolean }) => {
+    setResetTarget(target);
+    setResetError('');
+    setResetSentMsg('');
+  };
+
+  const handleSaveEditProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUser) return;
+    setEditError('');
+    if (editForm.fullName.trim().length < 2) {
+      setEditError('Please enter a valid full name (at least 2 characters).');
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await updateAdminCustomerProfile({
+        user: editUser,
+        updates: editForm,
+        adminUid: actor.uid,
+        adminEmail: actor.email,
+      });
+      await onRefresh();
+      onToast(`Profile updated for "${editForm.fullName.trim()}".`);
+      setEditUser(null);
+    } catch (err) {
+      setEditError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not save user profile changes. Please try again.',
+      );
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleConfirmResetPassword = async () => {
+    if (!resetTarget) return;
+    setResetSending(true);
+    setResetError('');
+    try {
+      await sendAdminUserPasswordReset({
+        userEmail: resetTarget.email,
+        userUid: resetTarget.uid,
+        adminUid: actor.uid,
+        adminEmail: actor.email,
+      });
+      setResetSentMsg(`Password reset email sent to ${resetTarget.email}.`);
+      onToast(`Password reset link sent to ${resetTarget.email}.`);
+    } catch (err) {
+      setResetError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not send password reset email. Please verify the email address.',
+      );
+    } finally {
+      setResetSending(false);
+    }
+  };
+
+  const isAdminAccount = (u: CustomerProfile) =>
+    u.role === 'admin' || isAuthorizedAdminEmail(u.email);
+
+  const regularUsers = useMemo(
+    () => data.users.filter((u) => !isAdminAccount(u)),
+    [data.users],
+  );
+
+  const systemAdmins = useMemo<SystemAdminRow[]>(() => {
+    const byEmail = new Map<string, SystemAdminRow>();
+    for (const u of data.users) {
+      if (!isAdminAccount(u)) continue;
+      const key = u.email.trim().toLowerCase();
+      byEmail.set(key, {
+        id: u.uid,
+        name: u.fullName || 'System Admin',
+        email: u.email,
+        roleLabel: 'ADMIN',
+        active: u.accountStatus !== 'suspended',
+        isCurrent: key === actor.email.trim().toLowerCase(),
+        profile: u,
+      });
+    }
+    for (const email of AUTHORIZED_ADMIN_EMAILS) {
+      const key = email.trim().toLowerCase();
+      if (!byEmail.has(key)) {
+        byEmail.set(key, {
+          id: `sys-${key}`,
+          name: 'System Admin',
+          email,
+          roleLabel: 'ADMIN',
+          active: true,
+          isCurrent: key === actor.email.trim().toLowerCase(),
+          profile: null,
+        });
+      }
+    }
+    return Array.from(byEmail.values());
+  }, [data.users, actor.email]);
+
   const counts = useMemo(() => {
-    const all = data.users.length;
-    const pending = data.users.filter((u) => (u.accountStatus || 'pending') === 'pending').length;
-    const approved = data.users.filter((u) => u.accountStatus === 'approved').length;
-    const rejected = data.users.filter((u) => u.accountStatus === 'rejected').length;
-    const info_requested = data.users.filter((u) => u.accountStatus === 'info_requested').length;
-    const suspended = data.users.filter((u) => u.accountStatus === 'suspended').length;
+    const all = regularUsers.length;
+    const pending = regularUsers.filter((u) => (u.accountStatus || 'pending') === 'pending').length;
+    const approved = regularUsers.filter((u) => u.accountStatus === 'approved').length;
+    const rejected = regularUsers.filter((u) => u.accountStatus === 'rejected').length;
+    const info_requested = regularUsers.filter((u) => u.accountStatus === 'info_requested').length;
+    const suspended = regularUsers.filter((u) => u.accountStatus === 'suspended').length;
     return { all, pending, approved, rejected, info_requested, suspended };
-  }, [data.users]);
+  }, [regularUsers]);
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return data.users.filter((u) => {
+    return regularUsers.filter((u) => {
       const st = u.accountStatus || 'pending';
       if (statusFilter !== 'all' && st !== statusFilter) return false;
       if (!q) return true;
@@ -82,7 +281,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
         u.countryOfResidence.toLowerCase().includes(q)
       );
     });
-  }, [data.users, searchQuery, statusFilter]);
+  }, [regularUsers, searchQuery, statusFilter]);
 
   const handleApproveDirect = async (user: CustomerProfile) => {
     setSubmitting(true);
@@ -116,6 +315,258 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
       setSubmitting(false);
     }
   };
+
+  const renderEditAndResetModals = () => (
+    <>
+      {editUser ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4 backdrop-blur-[1px]"
+          onClick={() => {
+            if (!editSaving) setEditUser(null);
+          }}
+        >
+          <form
+            onSubmit={handleSaveEditProfile}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-xl"
+          >
+            <div className="shrink-0 flex items-center justify-between border-b border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-[#183F32]">Edit User Profile</h3>
+                <p className="text-[11px] text-[#65716B]">{editUser.email}</p>
+              </div>
+              <button
+                type="button"
+                disabled={editSaving}
+                onClick={() => setEditUser(null)}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-[#65716B] hover:bg-[#EFE8D8] hover:text-[#183F32]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+              {editError ? (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  {editError}
+                </div>
+              ) : null}
+              <div>
+                <label className={ADMIN_LABEL_CLS}>Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.fullName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))}
+                  className={ADMIN_INPUT_CLS}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className={ADMIN_LABEL_CLS}>Country Code</label>
+                  <select
+                    value={editForm.countryCode}
+                    onChange={(e) => setEditForm((f) => ({ ...f, countryCode: e.target.value }))}
+                    className={ADMIN_INPUT_CLS}
+                  >
+                    {COUNTRY_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} ({c.country})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={ADMIN_LABEL_CLS}>Mobile Number</label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={editForm.mobileNumber}
+                    onChange={(e) => setEditForm((f) => ({ ...f, mobileNumber: e.target.value }))}
+                    className={`${ADMIN_INPUT_CLS} tabular-nums`}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={ADMIN_LABEL_CLS}>WhatsApp Number</label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={editForm.whatsappNumber}
+                    onChange={(e) => setEditForm((f) => ({ ...f, whatsappNumber: e.target.value }))}
+                    className={`${ADMIN_INPUT_CLS} tabular-nums`}
+                  />
+                </div>
+                <div>
+                  <label className={ADMIN_LABEL_CLS}>Intl Mobile (Optional)</label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={editForm.internationalMobileNumber}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, internationalMobileNumber: e.target.value }))
+                    }
+                    className={`${ADMIN_INPUT_CLS} tabular-nums`}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={ADMIN_LABEL_CLS}>Country of Residence</label>
+                  <input
+                    type="text"
+                    value={editForm.countryOfResidence}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, countryOfResidence: e.target.value }))
+                    }
+                    placeholder="e.g. United Kingdom, Pakistan"
+                    className={ADMIN_INPUT_CLS}
+                  />
+                </div>
+                <div>
+                  <label className={ADMIN_LABEL_CLS}>Preferred Language</label>
+                  <select
+                    value={editForm.preferredLanguage}
+                    onChange={(e) =>
+                      setEditForm((f) => ({
+                        ...f,
+                        preferredLanguage: e.target.value === 'ur' ? 'ur' : 'en',
+                      }))
+                    }
+                    className={ADMIN_INPUT_CLS}
+                  >
+                    <option value="en">English</option>
+                    <option value="ur">Urdu (اردو)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={ADMIN_LABEL_CLS}>Account Status</label>
+                <select
+                  value={editForm.accountStatus}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, accountStatus: e.target.value as AccountStatus }))
+                  }
+                  className={ADMIN_INPUT_CLS}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="info_requested">Info Requested</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+              <div>
+                <label className={ADMIN_LABEL_CLS}>Admin Note (Optional)</label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={editForm.accountStatusNote}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, accountStatusNote: e.target.value }))
+                  }
+                  placeholder="Optional note regarding this profile update..."
+                  className="w-full rounded-lg border border-[#E6DFD1] p-2.5 text-xs text-stone-900 focus:border-[#183F32] focus:outline-none focus:ring-2 focus:ring-[#183F32]/15"
+                />
+              </div>
+            </div>
+            <div className="shrink-0 flex justify-end gap-2 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3">
+              <button
+                type="button"
+                disabled={editSaving}
+                onClick={() => setEditUser(null)}
+                className="rounded-lg border border-[#E6DFD1] bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-[#EFE8D8]/60"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={editSaving}
+                className="rounded-lg bg-[#183F32] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#112D23] disabled:opacity-50"
+              >
+                {editSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {resetTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4 backdrop-blur-[1px]"
+          onClick={() => {
+            if (!resetSending) setResetTarget(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <h3 className="text-sm font-bold text-[#183F32]">Reset User Password</h3>
+              </div>
+              <button
+                type="button"
+                disabled={resetSending}
+                onClick={() => setResetTarget(null)}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-[#65716B] hover:bg-[#EFE8D8]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 px-5 py-4 text-xs text-stone-700">
+              <p>
+                Send a secure password reset link to{' '}
+                <span className="font-semibold text-stone-900">{resetTarget.name}</span> at{' '}
+                <span className="font-semibold text-[#183F32]">{resetTarget.email}</span>?
+              </p>
+              <p className="rounded-lg border border-[#E6DFD1] bg-[#F7F5EF] px-3 py-2 text-[11px] text-[#414B47]">
+                For security, the user will receive an official email link to choose a new strong
+                password directly without exposing passwords to anyone.
+              </p>
+              {resetError ? (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  {resetError}
+                </div>
+              ) : null}
+              {resetSentMsg ? (
+                <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-[#183F32]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{resetSentMsg}</span>
+                </div>
+              ) : null}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[#EFE8D8] bg-[#F7F5EF] px-5 py-3">
+              <button
+                type="button"
+                disabled={resetSending}
+                onClick={() => setResetTarget(null)}
+                className="rounded-lg border border-[#E6DFD1] bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-[#EFE8D8]/60"
+              >
+                {resetSentMsg ? 'Close' : 'Cancel'}
+              </button>
+              {!resetSentMsg ? (
+                <button
+                  type="button"
+                  disabled={resetSending}
+                  onClick={handleConfirmResetPassword}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  {resetSending ? 'Sending...' : 'Send Reset Link'}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
 
   const handleExportUsers = () => {
     exportRowsToCsv(
@@ -176,10 +627,40 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
               type="button"
               disabled={submitting || liveUser.accountStatus === 'approved'}
               onClick={() => handleApproveDirect(liveUser)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#183F32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#112D23] disabled:opacity-50"
+              title="Approve Account"
+              aria-label="Approve Account"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-45"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Approve Account
+              Approve
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => openEditModal(liveUser)}
+              title="Edit User Profile"
+              aria-label="Edit User Profile"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-45"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Profile
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() =>
+                openResetModal({
+                  name: liveUser.fullName,
+                  email: liveUser.email,
+                  uid: liveUser.uid,
+                })
+              }
+              title="Reset Password"
+              aria-label="Reset Password"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-45"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Reset Password
             </button>
             <button
               type="button"
@@ -189,10 +670,10 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 setModalError('');
                 setModalState({ user: liveUser, action: 'info_requested' });
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-900 hover:bg-sky-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 hover:bg-sky-100 disabled:opacity-45"
             >
               <HelpCircle className="h-3.5 w-3.5" />
-              Request Additional Info
+              Request Info
             </button>
             <button
               type="button"
@@ -202,10 +683,12 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 setModalError('');
                 setModalState({ user: liveUser, action: 'suspended' });
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-stone-100 px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-200 disabled:opacity-50"
+              title="Suspend Account"
+              aria-label="Suspend Account"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-45"
             >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Suspend Account
+              <Lock className="h-3.5 w-3.5" />
+              Suspend
             </button>
             <button
               type="button"
@@ -215,10 +698,12 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 setModalError('');
                 setModalState({ user: liveUser, action: 'rejected' });
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+              title="Reject & Delete Account"
+              aria-label="Reject & Delete Account"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-45"
             >
-              <XCircle className="h-3.5 w-3.5" />
-              Reject Account
+              <Trash2 className="h-3.5 w-3.5" />
+              Reject
             </button>
           </div>
         </div>
@@ -582,6 +1067,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
             </form>
           </div>
         ) : null}
+        {renderEditAndResetModals()}
       </div>
     );
   }
@@ -646,11 +1132,35 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
         </div>
       </div>
 
+      {/* SECTION 1: Regular Users */}
       <div className="overflow-hidden rounded-2xl border border-[#E6DFD1] bg-white">
+        <div className="flex items-center justify-between border-b border-[#EFE8D8] bg-[#F7F5EF]/70 px-5 py-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#183F32]/10 text-[#183F32]">
+              <UserIcon className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-[#183F32]">
+                Regular Users ({filteredUsers.length})
+              </h3>
+              <p className="text-[11px] text-[#65716B]">
+                Registered customer accounts and approval status
+              </p>
+            </div>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 text-[10.5px] text-[#65716B]">
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />Approve</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-rose-500" />Suspend</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-violet-500" />View</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-blue-500" />Edit</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-amber-500" />Reset PW</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-red-600" />Reject</span>
+          </div>
+        </div>
         {filteredUsers.length === 0 ? (
           <div className="p-6">
             <AdminEmptyState
-              title="No matching customer accounts"
+              title="No matching regular users"
               description="Registered mobile app users appear here automatically for profile review and approval."
             />
           </div>
@@ -658,109 +1168,146 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E6DFD1] bg-[#F7F5EF]/90 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
-                  <th className="px-4 py-3">User ID</th>
-                  <th className="px-4 py-3">Full Name</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Mobile Number</th>
-                  <th className="px-4 py-3">WhatsApp Number</th>
+                <tr className="border-b border-[#E6DFD1] bg-[#F7F5EF]/50 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                  <th className="px-4 py-3">Picture</th>
+                  <th className="px-4 py-3">User Name</th>
+                  <th className="px-4 py-3">Email & Contact</th>
                   <th className="px-4 py-3">Country</th>
-                  <th className="px-4 py-3">Registration Date</th>
                   <th className="px-4 py-3">Verification</th>
-                  <th className="px-4 py-3">Account Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6DFD1]/70">
-                {filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((u) => (
-                  <tr key={u.uid} className="hover:bg-[#F7F5EF]/70">
-                    <td className="px-4 py-3 font-mono text-[11px] text-stone-500">
-                      {u.uid.slice(0, 10)}…
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-stone-900">{u.fullName}</td>
-                    <td className="px-4 py-3 text-stone-700">{u.email}</td>
-                    <td className="px-4 py-3 text-stone-700 tabular-nums">
-                      {u.countryCode} {u.mobileNumber || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-stone-700 tabular-nums">
-                      {u.whatsappNumber || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-stone-700">{u.countryOfResidence || '—'}</td>
-                    <td className="px-4 py-3 text-stone-500 tabular-nums">{u.createdAt || '—'}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-0.5 text-[11px]">
-                        <span
-                          className={
-                            u.emailVerified
-                              ? 'font-medium text-[#183F32]'
-                              : 'text-amber-700'
-                          }
-                        >
-                          Email: {u.emailVerified ? 'Verified' : 'Pending'}
-                        </span>
-                        <span
-                          className={
-                            u.mobileVerified
-                              ? 'font-medium text-[#183F32]'
-                              : 'text-stone-400'
-                          }
-                        >
-                          Mobile: {u.mobileVerified ? 'Verified' : 'Pending'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <AccountStatusBadge status={u.accountStatus} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onSelectUser(u)}
-                          className="rounded-md border border-[#E6DFD1] px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:border-[#183F32] hover:text-[#183F32]"
-                        >
-                          View
-                        </button>
-                        {u.accountStatus !== 'approved' ? (
+                {filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((u) => {
+                  const initials = getInitials(u.fullName);
+                  return (
+                    <tr key={u.uid} className="hover:bg-[#F7F5EF]/70">
+                      <td className="px-4 py-2.5">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E6DFD1] bg-[#EFE8D8] text-xs font-bold text-[#183F32]">
+                          {initials || <UserIcon className="h-4 w-4" />}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <p className="font-semibold text-stone-900">{u.fullName}</p>
+                        <p className="font-mono text-[10.5px] text-stone-500">
+                          ID: {u.uid.slice(0, 10)}…
+                        </p>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <p className="font-medium text-stone-800">{u.email}</p>
+                        <p className="text-[11px] text-stone-500 tabular-nums">
+                          {u.countryCode} {u.mobileNumber || '—'}
+                          {u.whatsappNumber ? ` · WA: ${u.whatsappNumber}` : ''}
+                        </p>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <p className="font-medium text-stone-800">{u.countryOfResidence || '—'}</p>
+                        <p className="text-[10.5px] text-stone-500 tabular-nums">
+                          {u.createdAt || '—'}
+                        </p>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex flex-col gap-0.5 text-[11px]">
+                          <span
+                            className={
+                              u.emailVerified ? 'font-medium text-[#183F32]' : 'text-amber-700'
+                            }
+                          >
+                            Email: {u.emailVerified ? 'Verified' : 'Pending'}
+                          </span>
+                          <span
+                            className={
+                              u.mobileVerified ? 'font-medium text-[#183F32]' : 'text-stone-400'
+                            }
+                          >
+                            Mobile: {u.mobileVerified ? 'Verified' : 'Pending'}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <AccountStatusBadge status={u.accountStatus} />
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={submitting || u.accountStatus === 'approved'}
+                            onClick={() => handleApproveDirect(u)}
+                            title={u.accountStatus === 'approved' ? 'Already Approved' : 'Approve User'}
+                            aria-label="Approve"
+                            className={`${ACTION_ICON_BTN} bg-emerald-500 hover:bg-emerald-600`}
+                          >
+                            <Check className="h-4 w-4 stroke-[2.5]" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting || u.accountStatus === 'suspended'}
+                            onClick={() => {
+                              setActionNote('');
+                              setModalError('');
+                              setModalState({ user: u, action: 'suspended' });
+                            }}
+                            title="Suspend User"
+                            aria-label="Suspend"
+                            className={`${ACTION_ICON_BTN} bg-rose-500 hover:bg-rose-600`}
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSelectUser(u)}
+                            title="View User Details"
+                            aria-label="View"
+                            className={`${ACTION_ICON_BTN} bg-violet-500 hover:bg-violet-600`}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
                           <button
                             type="button"
                             disabled={submitting}
-                            onClick={() => handleApproveDirect(u)}
-                            className="rounded-md bg-[#183F32] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#112D23] disabled:opacity-50"
+                            onClick={() => openEditModal(u)}
+                            title="Edit User Profile"
+                            aria-label="Edit"
+                            className={`${ACTION_ICON_BTN} bg-blue-500 hover:bg-blue-600`}
                           >
-                            Approve
+                            <Pencil className="h-3.5 w-3.5" />
                           </button>
-                        ) : null}
-                        {u.accountStatus !== 'suspended' ? (
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() =>
+                              openResetModal({
+                                name: u.fullName,
+                                email: u.email,
+                                uid: u.uid,
+                              })
+                            }
+                            title="Reset Password"
+                            aria-label="Reset Password"
+                            className={`${ACTION_ICON_BTN} bg-amber-500 hover:bg-amber-600`}
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                          </button>
                           <button
                             type="button"
                             disabled={submitting}
                             onClick={() => {
                               setActionNote('');
                               setModalError('');
-                              setModalState({ user: u, action: 'suspended' });
+                              setModalState({ user: u, action: 'rejected' });
                             }}
-                            className="rounded-md border border-stone-300 bg-stone-100 px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-200 disabled:opacity-50"
+                            title="Reject & Delete User"
+                            aria-label="Reject"
+                            className={`${ACTION_ICON_BTN} bg-red-600 hover:bg-red-700`}
                           >
-                            Suspend
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => {
-                            setActionNote('');
-                            setModalError('');
-                            setModalState({ user: u, action: 'rejected' });
-                          }}
-                          className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             <AdminPagination
@@ -771,6 +1318,117 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
             />
           </div>
         )}
+      </div>
+
+      {/* SECTION 2: System Users (Admin) */}
+      <div className="overflow-hidden rounded-2xl border border-[#D8C7A2] bg-white">
+        <div className="flex items-center gap-2 border-b border-[#EFE8D8] bg-[#EFE8D8]/50 px-5 py-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#183F32] text-[#D8C7A2]">
+            <Shield className="h-4 w-4" />
+          </span>
+          <div>
+            <h3 className="text-sm font-bold text-[#183F32]">
+              System Users (Admin) ({systemAdmins.length})
+            </h3>
+            <p className="text-[11px] text-[#65716B]">
+              Authorized administrators with full management portal access
+            </p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[#E6DFD1] bg-[#F7F5EF]/50 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                <th className="px-4 py-2.5">Picture</th>
+                <th className="px-4 py-2.5">Role</th>
+                <th className="px-4 py-2.5">Name / Email</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E6DFD1]/70">
+              {systemAdmins.map((adm) => (
+                <tr key={adm.id} className="hover:bg-[#F7F5EF]/60">
+                  <td className="px-4 py-2.5">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#D8C7A2] bg-[#183F32] text-[#F7F5EF]">
+                      <ShieldCheck className="h-4 w-4" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-rose-700">
+                      {adm.roleLabel}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-stone-900">{adm.name}</p>
+                      {adm.isCurrent ? (
+                        <span className="rounded bg-[#183F32]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#183F32]">
+                          You
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-stone-600">{adm.email}</p>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${
+                        adm.active
+                          ? 'border-emerald-200 bg-emerald-50 text-[#183F32]'
+                          : 'border-stone-200 bg-stone-100 text-stone-600'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3 w-3" />
+                      {adm.active ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      {adm.profile ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onSelectUser(adm.profile)}
+                            title="View Admin Details"
+                            aria-label="View Admin Details"
+                            className={`${ACTION_ICON_BTN} bg-violet-500 hover:bg-violet-600`}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(adm.profile!)}
+                            title="Edit Admin Profile"
+                            aria-label="Edit Admin Profile"
+                            className={`${ACTION_ICON_BTN} bg-blue-500 hover:bg-blue-600`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openResetModal({
+                            name: adm.name,
+                            email: adm.email,
+                            uid: adm.profile?.uid,
+                            isAdmin: true,
+                          })
+                        }
+                        title="Send Admin Password Reset Email"
+                        aria-label="Reset Admin Password"
+                        className={`${ACTION_ICON_BTN} bg-amber-500 hover:bg-amber-600`}
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Inline Rejection / Suspension Modal from table */}
@@ -855,6 +1513,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
           </form>
         </div>
       ) : null}
+      {renderEditAndResetModals()}
     </div>
   );
 };

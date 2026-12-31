@@ -19,6 +19,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { normalizeServiceCategory } from '../data/servicesCatalog';
+import { formatSessionDateEn, formatSessionDateUr } from './sessionDates';
 import {
   AccountStatus,
   AdminAnnouncement,
@@ -1082,13 +1083,16 @@ function mapPublishedSessionDoc(id: string, data: Record<string, unknown>): Visi
     typeof data.slotsRemaining === 'number'
       ? data.slotsRemaining
       : timeSlots.reduce((acc, sl) => acc + sl.spotsLeft, 0);
+  const dateIso = String(data.dateIso || '');
+  const fallbackDateEn = String(data.displayDateEn || dateIso || '');
+  const fallbackDateUr = String(data.displayDateUr || fallbackDateEn || '');
   return {
     id,
     sessionCode: data.sessionCode ? String(data.sessionCode) : undefined,
     title: data.title ? String(data.title) : undefined,
-    dateIso: String(data.dateIso || ''),
-    displayDateEn: String(data.displayDateEn || data.dateIso || ''),
-    displayDateUr: String(data.displayDateUr || data.displayDateEn || data.dateIso || ''),
+    dateIso,
+    displayDateEn: formatSessionDateEn(dateIso, fallbackDateEn),
+    displayDateUr: formatSessionDateUr(dateIso, fallbackDateUr),
     startTime: String(data.startTime || '07:30 AM'),
     endTime: String(data.endTime || '05:00 PM'),
     bookingOpensAt: String(data.bookingOpensAt || ''),
@@ -1121,6 +1125,7 @@ export async function fetchPublishedServicesFromFirestore(): Promise<CareService
     const q = query(
       collection(db, 'services'),
       where('publishStatus', '==', 'published'),
+      where('availabilityStatus', 'in', ['available', 'seasonal']),
       limit(100),
     );
     const snap = await getDocs(q);
@@ -1139,6 +1144,7 @@ export function subscribePublishedServices(
   const q = query(
     collection(db, 'services'),
     where('publishStatus', '==', 'published'),
+    where('availabilityStatus', 'in', ['available', 'seasonal']),
     limit(100),
   );
   return onSnapshot(
@@ -1164,6 +1170,7 @@ export async function fetchPublishedSessionsFromFirestore(): Promise<VisitingSes
     const q = query(
       collection(db, 'visiting_sessions'),
       where('publishStatus', '==', 'published'),
+      where('status', 'in', ['open', 'full']),
       limit(100),
     );
     const snap = await getDocs(q);
@@ -1182,6 +1189,7 @@ export function subscribePublishedSessions(
   const q = query(
     collection(db, 'visiting_sessions'),
     where('publishStatus', '==', 'published'),
+    where('status', 'in', ['open', 'full']),
     limit(100),
   );
   return onSnapshot(

@@ -21,6 +21,7 @@ import {
   RECOMMENDED_ADDITIONAL_CHARGES,
 } from '../data/servicesCatalog';
 import { fetchServerServices, fetchServerSessions } from './apiClient';
+import { formatSessionDateEn, formatSessionDateUr, getTodayIsoKarachi } from './sessionDates';
 import {
   CareService,
   PublicContactInquiry,
@@ -335,8 +336,7 @@ export async function fetchPublicAdditionalCharges(): Promise<AdditionalChargeCo
 
 function isFutureOrTodayIso(dateIso: string): boolean {
   if (!dateIso || !/^\d{4}-\d{2}-\d{2}/.test(dateIso)) return true;
-  const todayIso = new Date().toISOString().slice(0, 10);
-  return dateIso.slice(0, 10) >= todayIso;
+  return dateIso.slice(0, 10) >= getTodayIsoKarachi();
 }
 
 export async function fetchPublicUpcomingSessions(): Promise<VisitingSession[]> {
@@ -384,8 +384,11 @@ export async function fetchPublicUpcomingSessions(): Promise<VisitingSession[]> 
           sessionCode: data.sessionCode ? String(data.sessionCode) : undefined,
           title: data.title ? String(data.title) : undefined,
           dateIso,
-          displayDateEn: String(data.displayDateEn || dateIso),
-          displayDateUr: String(data.displayDateUr || data.displayDateEn || dateIso),
+          displayDateEn: formatSessionDateEn(dateIso, String(data.displayDateEn || dateIso)),
+          displayDateUr: formatSessionDateUr(
+            dateIso,
+            String(data.displayDateUr || data.displayDateEn || dateIso),
+          ),
           startTime: String(data.startTime || '08:00 AM'),
           endTime: String(data.endTime || '05:00 PM'),
           bookingOpensAt: String(data.bookingOpensAt || ''),

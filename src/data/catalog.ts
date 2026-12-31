@@ -117,8 +117,8 @@ export const VISITING_SESSIONS: VisitingSession[] = [
   {
     id: 'sess-khi-wadi-01',
     dateIso: '2027-01-02',
-    displayDateEn: 'Friday, 2 Jan 2027',
-    displayDateUr: 'جمعہ، 2 جنوری 2027',
+    displayDateEn: 'Saturday, 2 Jan 2027',
+    displayDateUr: 'ہفتہ، 2 جنوری 2027',
     startTime: '07:30 AM',
     endTime: '05:15 PM',
     bookingOpensAt: '22 Dec 2026',

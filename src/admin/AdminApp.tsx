@@ -1224,9 +1224,12 @@ export const AdminApp: React.FC<{
           {activeSection === 'users' && (
             <AdminUsersSection
               data={snapshot}
+              actor={actor}
               selectedUser={selectedUser}
               onSelectUser={setSelectedUser}
               onReviewAccount={handleReviewUserAccount}
+              onRefresh={refreshData}
+              onToast={showToast}
               onOpenGraveVerification={() => {
                 setSelectedUser(null);
                 setActiveSection('grave_verification');
