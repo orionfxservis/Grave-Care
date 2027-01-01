@@ -14,6 +14,11 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
 import {
+  type OnlineSupportChat,
+  subscribeUserOnlineSupportChat,
+} from './lib/onlineSupportService';
+import { OnlineSupportModal } from './components/OnlineSupportModal';
+import {
   addGraveDocumentInFirestore,
   cancelBookingInFirestore,
   createBookingInFirestore,
@@ -243,6 +248,8 @@ function GraveCareApp() {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [conversations, setConversations] = useState<ConversationThread[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>(DEMO_NOTIFICATIONS);
+  const [showOnlineSupportModal, setShowOnlineSupportModal] = useState(false);
+  const [onlineSupportChat, setOnlineSupportChat] = useState<OnlineSupportChat | null>(null);
   const phoneConfirmationRef = useRef<ConfirmationResult | null>(null);
   const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
   const suppressAuthRedirectRef = useRef(false);
@@ -1588,9 +1595,20 @@ function GraveCareApp() {
     () => notifications.filter((n) => !n.read).length,
     [notifications],
   );
+  useEffect(() => {
+    if (!customer || customer.isDemo) {
+      setOnlineSupportChat(null);
+      return;
+    }
+    const unsub = subscribeUserOnlineSupportChat(customer.uid, setOnlineSupportChat);
+    return () => unsub();
+  }, [customer?.uid, customer?.isDemo]);
+
   const unreadChat = useMemo(
-    () => conversations.reduce((sum, c) => sum + c.unreadCount, 0),
-    [conversations],
+    () =>
+      conversations.reduce((sum, c) => sum + c.unreadCount, 0) +
+      (onlineSupportChat?.unreadByUser || 0),
+    [conversations, onlineSupportChat?.unreadByUser],
   );
 
   // Render pre-auth screens (Splash, Welcome, 3 Onboarding, Login, Register, Verification, Forgot PW)
@@ -1633,6 +1651,10 @@ function GraveCareApp() {
     route.name === 'profile';
 
   const handleTabChange = (tab: BottomTab) => {
+    if (tab === 'chat') {
+      setShowOnlineSupportModal(true);
+      return;
+    }
     const tabToRoute: Record<BottomTab, ScreenRoute> = {
       home: { name: 'home' },
       services: { name: 'services' },
@@ -1787,6 +1809,14 @@ function GraveCareApp() {
           />
         )}
       </AppShell>
+
+      <OnlineSupportModal
+        open={showOnlineSupportModal}
+        lang={lang}
+        customer={customer}
+        chat={onlineSupportChat}
+        onClose={() => setShowOnlineSupportModal(false)}
+      />
     </div>
   );
 }

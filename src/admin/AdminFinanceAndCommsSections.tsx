@@ -37,6 +37,7 @@ import {
   exportRowsToCsv,
   formatPkr,
 } from './adminUi';
+import { AdminOnlineSupportPanel } from './AdminOnlineSupportPanel';
 
 interface AdminActor {
   uid: string;
@@ -535,8 +536,10 @@ export const AdminSupportSection: React.FC<{
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+      {/* Left Side: Support Tickets */}
+      <div className="space-y-4 lg:col-span-7">
+        <div className="flex flex-wrap items-center gap-2">
         {(
           [
             { id: 'all', label: `All Tickets (${data.supportTickets.length})` },
@@ -638,6 +641,12 @@ export const AdminSupportSection: React.FC<{
           })}
         </div>
       )}
+      </div>
+
+      {/* Right Side: Live Online Support Window */}
+      <div className="lg:col-span-5">
+        <AdminOnlineSupportPanel actor={actor} onToast={onToast} />
+      </div>
 
       {selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112D23]/45 p-4">

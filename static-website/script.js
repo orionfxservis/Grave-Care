@@ -173,6 +173,27 @@
       placeholderPhone: '+44 / +92 / +1 ...',
       placeholderMessage:
         'Please share the city or cemetery name and how we can assist you (do not include private certificate numbers or payment details).',
+      onlineSupportBtn: 'Online Support',
+      onlineSupportSub: 'Send a message directly to our Customer Support team.',
+      osNameLabel: 'User Name *',
+      osWhatsappLabel: 'WhatsApp No *',
+      osEmailLabel: 'Email (Optional)',
+      osMessageLabel: 'Message *',
+      osSentTitle: 'Support Request Sent',
+      osSentDesc: 'Thank you. Your message has been received by our Customer Support team and we will contact you on your WhatsApp number shortly.',
+      submitReviewBtn: 'Submit Review',
+      reviewModalSub: 'Genuine family feedback appears publicly after Admin approval.',
+      reviewCategoryLabel: 'Service Category *',
+      reviewDateLabel: 'Visit Date',
+      reviewRatingLabel: 'Rating *',
+      reviewTextLabel: 'Your Review *',
+      reviewConsent: 'I confirm this is genuine feedback & approve it for public display after Admin approval.',
+      reviewSentTitle: 'Thank You for Your Review',
+      reviewSentDesc: 'Your review has been submitted and is pending Admin approval before public display.',
+      cancelBtn: 'Cancel',
+      doneBtn: 'Done',
+      sendMsgBtn: 'Send Message',
+      goToTop: 'Go to top',
     },
     ur: {
       brandName: 'قبر کیئر',
@@ -328,6 +349,27 @@
       placeholderPhone: '+44 / +92 / +1 ...',
       placeholderMessage:
         'براہِ کرم شہر یا قبرستان کا نام اور اپنی ضرورت تحریر کریں (نجی سرٹیفکیٹ نمبر یا ادائیگی کی تفصیلات شامل نہ کریں)۔',
+      onlineSupportBtn: 'آن لائن سپورٹ',
+      onlineSupportSub: 'ہماری کسٹمر سپورٹ ٹیم کو براہِ راست پیغام بھیجیں۔',
+      osNameLabel: 'صارف کا نام *',
+      osWhatsappLabel: 'واٹس ایپ نمبر *',
+      osEmailLabel: 'ای میل (اختیاری)',
+      osMessageLabel: 'پیغام *',
+      osSentTitle: 'سپورٹ درخواست بھیج دی گئی ہے',
+      osSentDesc: 'شکریہ۔ آپ کا پیغام ہماری کسٹمر سپورٹ ٹیم کو موصول ہو گیا ہے اور جلد آپ کے واٹس ایپ نمبر پر رابطہ کیا جائے گا۔',
+      submitReviewBtn: 'رائے جمع کروائیں',
+      reviewModalSub: 'حقیقی آراء ایڈمن کی منظوری کے بعد عوامی طور پر شائع کی جاتی ہیں۔',
+      reviewCategoryLabel: 'سروس کیٹیگری *',
+      reviewDateLabel: 'وزٹ کی تاریخ',
+      reviewRatingLabel: 'ریٹنگ *',
+      reviewTextLabel: 'آپ کی رائے *',
+      reviewConsent: 'میں تصدیق کرتا ہوں کہ یہ حقیقی رائے ہے اور ایڈمن کی منظوری کے بعد شائع کی جا سکتی ہے۔',
+      reviewSentTitle: 'آپ کی رائے کا شکریہ',
+      reviewSentDesc: 'آپ کی رائے محفوظ کر لی گئی ہے اور ایڈمن کی منظوری کے بعد شائع کی جائے گی۔',
+      cancelBtn: 'منسوخ کریں',
+      doneBtn: 'مکمل',
+      sendMsgBtn: 'پیغام بھیجیں',
+      goToTop: 'اوپر جائیں',
     },
   };
 
@@ -1669,9 +1711,182 @@
     stageFilter: 'all',
     mobileMenuOpen: false,
     sessions: buildUpcomingSessions(),
+    reviews: [],
+    revRating: 5,
     activeSessionId: null,
     formLoadedAt: Date.now(),
   };
+
+  var FIREBASE_CONFIG = {
+    projectId: 'organic-surface-k4flp',
+    appId: '1:157478709155:web:2186bb871722a5594f9c16',
+    apiKey: 'AIzaSyD40BuOBw0M-SEFTfOYR0T5k8xvxRWa7wg',
+    authDomain: 'organic-surface-k4flp.firebaseapp.com',
+    firestoreDatabaseId: 'ai-studio-gravecare-a294f1cc-868a-4e86-8428-0c0d304e920b',
+    storageBucket: 'organic-surface-k4flp.firebasestorage.app',
+    messagingSenderId: '157478709155',
+  };
+
+  var liveFb = null;
+
+  function formatUtcDateEn(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '';
+    var parts = isoDate.split('-').map(Number);
+    var d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    try {
+      return d.toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    } catch (e) {
+      return d.toUTCString().slice(0, 16);
+    }
+  }
+
+  function formatUtcDateUr(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '';
+    var parts = isoDate.split('-').map(Number);
+    var d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    try {
+      return d.toLocaleDateString('ur-PK', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    } catch (e) {
+      return formatUtcDateEn(isoDate);
+    }
+  }
+
+  function dynamicImport(url) {
+    return new Function('u', 'return import(u)')(url);
+  }
+
+  function initLiveFirebase() {
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+      return;
+    }
+    var appUrl = 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+    var fsUrl = 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+    try {
+      Promise.all([dynamicImport(appUrl), dynamicImport(fsUrl)])
+        .then(function (mods) {
+          var fbApp = mods[0];
+          var fs = mods[1];
+          var existingApps = fbApp.getApps();
+          var app = existingApps.length ? existingApps[0] : fbApp.initializeApp(FIREBASE_CONFIG);
+          var db = fs.getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+          liveFb = { db: db, fs: fs };
+          loadLiveSessions();
+          loadLiveReviews();
+        })
+        .catch(function () {
+          // Offline or blocked CDN — keep built-in static fallback gracefully
+        });
+    } catch (e) {
+      // Older browser without dynamic import — keep built-in static fallback
+    }
+  }
+
+  function loadLiveSessions() {
+    if (!liveFb) return;
+    var db = liveFb.db;
+    var fs = liveFb.fs;
+    var q = fs.query(
+      fs.collection(db, 'visiting_sessions'),
+      fs.where('status', 'in', ['open', 'full']),
+      fs.limit(30)
+    );
+    fs.getDocs(q)
+      .then(function (snap) {
+        if (!snap || snap.empty) return;
+        var mapped = [];
+        snap.forEach(function (docSnap) {
+          var d = docSnap.data();
+          var iso = String(d.date || '');
+          var slots = Array.isArray(d.timeSlots)
+            ? d.timeSlots.map(function (sl) {
+                return {
+                  labelEn: String(sl.label || sl.labelEn || '08:00 AM – 10:00 AM'),
+                  labelUr: String(sl.labelUr || sl.label || 'صبح 8:00 تا 10:00'),
+                  capacity: Number(sl.capacity) || 4,
+                  booked: Number(sl.booked) || 0,
+                };
+              })
+            : [];
+          mapped.push({
+            id: docSnap.id,
+            city: String(d.city || 'Karachi'),
+            cemeteryName: String(d.cemeteryName || 'Cemetery Visit'),
+            cemeteryAddress: String(d.cemeteryAddress || 'Karachi, Pakistan'),
+            isoDate: iso,
+            displayDateEn: iso ? formatUtcDateEn(iso) : String(d.displayDateEn || ''),
+            displayDateUr: iso ? formatUtcDateUr(iso) : String(d.displayDateUr || ''),
+            startTime: String(d.startTime || '08:00 AM'),
+            endTime: String(d.endTime || '05:00 PM'),
+            status: d.status === 'full' ? 'full' : 'open',
+            availableServicesEn: Array.isArray(d.availableServiceNames)
+              ? d.availableServiceNames.join(', ')
+              : String(d.availableServicesEn || 'Grave Cleaning & Maintenance'),
+            availableServicesUr: String(
+              d.availableServicesUr || 'قبر کی صفائی، دھلائی اور دیکھ بھال'
+            ),
+            timeSlots: slots,
+          });
+        });
+        if (mapped.length > 0) {
+          mapped.sort(function (a, b) {
+            return (a.isoDate || '').localeCompare(b.isoDate || '');
+          });
+          state.sessions = mapped;
+          renderSessions();
+        }
+      })
+      .catch(function () {
+        // Keep fallback sessions cleanly
+      });
+  }
+
+  function loadLiveReviews() {
+    if (!liveFb) return;
+    var db = liveFb.db;
+    var fs = liveFb.fs;
+    var q = fs.query(
+      fs.collection(db, 'public_reviews'),
+      fs.where('approvedForPublic', '==', true),
+      fs.where('published', '==', true),
+      fs.limit(30)
+    );
+    fs.getDocs(q)
+      .then(function (snap) {
+        if (!snap || snap.empty) return;
+        var list = [];
+        snap.forEach(function (docSnap) {
+          var d = docSnap.data();
+          list.push({
+            id: docSnap.id,
+            displayName: String(d.displayName || 'Family Member'),
+            rating: Math.min(5, Math.max(1, Number(d.rating) || 5)),
+            reviewDate: String(d.reviewDate || ''),
+            serviceCategory: String(d.serviceCategory || ''),
+            reviewText: String(d.reviewText || ''),
+          });
+        });
+        list.sort(function (a, b) {
+          return (b.reviewDate || '').localeCompare(a.reviewDate || '');
+        });
+        state.reviews = list;
+        renderReviews();
+      })
+      .catch(function () {
+        // Keep empty review card gracefully
+      });
+  }
 
   function getInitialLang() {
     try {
@@ -2256,8 +2471,110 @@
     renderStageFilterBar();
     renderWorkProgress();
     renderSessions();
+    renderReviews();
     renderTrustPillars();
     renderFooterServices();
+    populateReviewCategories();
+    renderStarPicker();
+    updateGoToTopVisibility();
+  }
+
+  function renderReviews() {
+    var container = document.getElementById('reviews-container');
+    if (!container) return;
+    if (!state.reviews || state.reviews.length === 0) {
+      container.innerHTML =
+        '<div class="reviews-empty-card">' +
+        '<p class="reviews-empty-title">' +
+        escapeHtml(t('reviewsEmptyTitle')) +
+        '</p>' +
+        '<p class="reviews-empty-desc">' +
+        escapeHtml(t('reviewsEmptyDesc')) +
+        '</p>' +
+        '</div>';
+      return;
+    }
+    container.innerHTML =
+      '<div class="reviews-grid">' +
+      state.reviews
+        .map(function (r) {
+          var stars = '';
+          for (var i = 0; i < 5; i++) {
+            stars += i < r.rating ? '★' : '☆';
+          }
+          return (
+            '<article class="review-card">' +
+            '<div>' +
+            '<div class="review-stars" aria-label="' +
+            r.rating +
+            ' out of 5 stars">' +
+            stars +
+            '</div>' +
+            '<p class="review-text">&ldquo;' +
+            escapeHtml(r.reviewText) +
+            '&rdquo;</p>' +
+            '</div>' +
+            '<div class="review-meta">' +
+            '<div>' +
+            '<div class="review-author">' +
+            escapeHtml(r.displayName) +
+            '</div>' +
+            (r.serviceCategory
+              ? '<div class="review-cat">' + escapeHtml(r.serviceCategory) + '</div>'
+              : '') +
+            '</div>' +
+            (r.reviewDate
+              ? '<span class="review-cat tabular-nums">' + escapeHtml(r.reviewDate) + '</span>'
+              : '') +
+            '</div>' +
+            '</article>'
+          );
+        })
+        .join('') +
+      '</div>';
+  }
+
+  function populateReviewCategories() {
+    var select = document.getElementById('rev-category');
+    if (!select) return;
+    var isUr = state.lang === 'ur';
+    var prevVal = select.value;
+    select.innerHTML = SERVICE_CATEGORIES.map(function (cat) {
+      var val = cat.code + '. ' + cat.labelEn;
+      var label = cat.code + '. ' + (isUr ? cat.labelUr : cat.labelEn);
+      return '<option value="' + escapeHtml(val) + '">' + escapeHtml(label) + '</option>';
+    }).join('');
+    if (prevVal) select.value = prevVal;
+  }
+
+  function renderStarPicker() {
+    var wrap = document.getElementById('rev-star-picker');
+    if (!wrap) return;
+    var html = '';
+    for (var i = 1; i <= 5; i++) {
+      html +=
+        '<button type="button" class="star-btn' +
+        (i <= state.revRating ? ' active' : '') +
+        '" data-star="' +
+        i +
+        '" aria-label="Rate ' +
+        i +
+        ' stars">★</button>';
+    }
+    wrap.innerHTML = html;
+  }
+
+  function updateGoToTopVisibility() {
+    var btn = document.getElementById('go-to-top-btn');
+    if (!btn) return;
+    var anyModalOpen = Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
+    var visible = window.scrollY > 300 && !anyModalOpen;
+    btn.classList.toggle('visible', visible);
+    btn.setAttribute('aria-hidden', visible ? 'false' : 'true');
+    btn.tabIndex = visible ? 0 : -1;
+    var lbl = t('goToTop');
+    btn.setAttribute('aria-label', lbl);
+    btn.setAttribute('title', lbl);
   }
 
   // --------------------------------------------------------------------------
@@ -2268,6 +2585,7 @@
     if (!modal) return;
     modal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+    updateGoToTopVisibility();
   }
 
   function closeModal(id) {
@@ -2279,6 +2597,7 @@
     if (!anyOpen) {
       document.body.style.overflow = '';
     }
+    updateGoToTopVisibility();
   }
 
   function closeAllModals() {
@@ -2287,6 +2606,7 @@
       modals[i].classList.add('hidden');
     }
     document.body.style.overflow = '';
+    updateGoToTopVisibility();
   }
 
   function openBookingNotice(opts) {
@@ -2674,6 +2994,264 @@
       contactForm.addEventListener('submit', handleContactSubmit);
     }
 
+    // Open Submit Review modal
+    var openRevBtn = document.getElementById('open-review-modal-btn');
+    if (openRevBtn) {
+      openRevBtn.addEventListener('click', function () {
+        var errEl = document.getElementById('review-error');
+        var okEl = document.getElementById('review-success-box');
+        var formEl = document.getElementById('review-form');
+        var dateEl = document.getElementById('rev-date');
+        if (errEl) errEl.classList.add('hidden');
+        if (okEl) okEl.classList.add('hidden');
+        if (formEl) formEl.classList.remove('hidden');
+        if (dateEl && !dateEl.value) {
+          dateEl.value = new Date().toISOString().slice(0, 10);
+        }
+        populateReviewCategories();
+        renderStarPicker();
+        openModal('review-modal');
+      });
+    }
+
+    // Review form submission (Live Firestore public_reviews + Admin review notification)
+    var reviewForm = document.getElementById('review-form');
+    if (reviewForm) {
+      reviewForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var isUr = state.lang === 'ur';
+        var errEl = document.getElementById('review-error');
+        var okEl = document.getElementById('review-success-box');
+        var submitBtn = document.getElementById('review-submit-btn');
+        var name = (document.getElementById('rev-name') || {}).value || '';
+        var cat = (document.getElementById('rev-category') || {}).value || '';
+        var date = (document.getElementById('rev-date') || {}).value || new Date().toISOString().slice(0, 10);
+        var text = (document.getElementById('rev-text') || {}).value || '';
+        var consent = Boolean((document.getElementById('rev-consent') || {}).checked);
+        if (errEl) errEl.classList.add('hidden');
+
+        if (name.trim().length < 2) {
+          showFormError(errEl, isUr ? 'براہِ کرم اپنا نام درج کریں۔' : 'Please enter your name.');
+          return;
+        }
+        if (text.trim().length < 10) {
+          showFormError(
+            errEl,
+            isUr
+              ? 'براہِ کرم اپنی رائے میں کم از کم 10 حروف لکھیں۔'
+              : 'Please write at least 10 characters in your review.'
+          );
+          return;
+        }
+        if (!consent) {
+          showFormError(
+            errEl,
+            isUr
+              ? 'براہِ کرم منظوری کے چیک باکس پر نشان لگائیں۔'
+              : 'Please confirm this is genuine feedback approved for public display after Admin approval.'
+          );
+          return;
+        }
+
+        if (submitBtn) submitBtn.disabled = true;
+        var finishSuccess = function () {
+          if (submitBtn) submitBtn.disabled = false;
+          reviewForm.classList.add('hidden');
+          if (okEl) okEl.classList.remove('hidden');
+          reviewForm.reset();
+          state.revRating = 5;
+          renderStarPicker();
+        };
+
+        if (liveFb) {
+          var db = liveFb.db;
+          var fs = liveFb.fs;
+          var revId = 'pub_rev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          var notifId = 'rev_req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          fs.setDoc(fs.doc(db, 'public_reviews', revId), {
+            displayName: name.trim().slice(0, 80),
+            rating: state.revRating,
+            reviewDate: date,
+            serviceCategory: cat.trim().slice(0, 120),
+            reviewText: text.trim().slice(0, 600),
+            approvedForPublic: false,
+            published: false,
+            createdAt: fs.serverTimestamp(),
+            updatedAt: fs.serverTimestamp(),
+          })
+            .then(function () {
+              return fs
+                .setDoc(fs.doc(db, 'notifications', notifId), {
+                  ownerId: 'admin_reviews',
+                  channel: 'in_app',
+                  eventType: 'new_review_approval_request',
+                  titleEn: ('New Customer Review Pending: ' + name.trim()).slice(0, 140),
+                  titleUr: ('نئی کسٹمر رائے منظوری کے لیے: ' + name.trim()).slice(0, 160),
+                  bodyEn: (cat + ' · ' + state.revRating + '/5 — ' + text.trim()).slice(0, 500),
+                  bodyUr: (cat + ' · ' + state.revRating + '/5 — ' + text.trim()).slice(0, 500),
+                  deliveryStatus: 'delivered',
+                  read: false,
+                  createdAt: fs.serverTimestamp(),
+                })
+                .catch(function () {});
+            })
+            .then(finishSuccess)
+            .catch(function (err) {
+              if (submitBtn) submitBtn.disabled = false;
+              showFormError(
+                errEl,
+                err && err.message ? err.message : 'Could not submit your review right now.'
+              );
+            });
+        } else {
+          showFormError(
+            errEl,
+            isUr
+              ? 'لائیو سرور دستیاب نہیں ہے۔ براہِ کرم انٹرنیٹ کنکشن کے ساتھ ویب سائٹ کھولیں۔'
+              : 'Live server unavailable offline. Please open the hosted website to submit your review.'
+          );
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
+
+    // Open Online Support modal from footer
+    var osBtn = document.getElementById('footer-online-support-btn');
+    if (osBtn) {
+      osBtn.addEventListener('click', function () {
+        var errEl = document.getElementById('os-error');
+        var okEl = document.getElementById('os-success-box');
+        var formEl = document.getElementById('online-support-form');
+        var fbEl = document.getElementById('os-fallback-links');
+        if (errEl) errEl.classList.add('hidden');
+        if (okEl) okEl.classList.add('hidden');
+        if (fbEl) fbEl.classList.add('hidden');
+        if (formEl) formEl.classList.remove('hidden');
+        openModal('online-support-modal');
+      });
+    }
+
+    // Online Support form submission (Connected to Admin Customer Support: supportTickets)
+    var osForm = document.getElementById('online-support-form');
+    if (osForm) {
+      osForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var isUr = state.lang === 'ur';
+        var errEl = document.getElementById('os-error');
+        var okEl = document.getElementById('os-success-box');
+        var descEl = document.getElementById('os-success-desc');
+        var fbEl = document.getElementById('os-fallback-links');
+        var submitBtn = document.getElementById('os-submit-btn');
+        var name = ((document.getElementById('os-name') || {}).value || '').trim();
+        var whatsapp = ((document.getElementById('os-whatsapp') || {}).value || '').trim();
+        var email = ((document.getElementById('os-email') || {}).value || '').trim();
+        var message = ((document.getElementById('os-message') || {}).value || '').trim();
+        if (errEl) errEl.classList.add('hidden');
+
+        if (name.length < 2) {
+          showFormError(errEl, isUr ? 'براہِ کرم اپنا نام درج کریں۔' : 'Please enter your name.');
+          return;
+        }
+        if (whatsapp.replace(/\D/g, '').length < 6) {
+          showFormError(
+            errEl,
+            isUr ? 'براہِ کرم درست واٹس ایپ نمبر درج کریں۔' : 'Please enter a valid WhatsApp number.'
+          );
+          return;
+        }
+        if (message.length < 5) {
+          showFormError(
+            errEl,
+            isUr
+              ? 'براہِ کرم اپنا پیغام درج کریں (کم از کم 5 حروف)۔'
+              : 'Please enter your message (at least 5 characters).'
+          );
+          return;
+        }
+
+        if (submitBtn) submitBtn.disabled = true;
+        var lines = [
+          'Name: ' + name.slice(0, 80),
+          'WhatsApp: ' + whatsapp.slice(0, 32),
+        ];
+        if (email) lines.push('Email: ' + email.slice(0, 120));
+        lines.push('Message: ' + message.slice(0, 600));
+
+        if (liveFb) {
+          var db = liveFb.db;
+          var fs = liveFb.fs;
+          var docId = 'guest_sup_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          fs.setDoc(fs.doc(db, 'supportTickets', docId), {
+            ownerId: 'guest_support',
+            subject: ('Online Support: ' + name).slice(0, 140),
+            category: 'general_inquiry',
+            message: lines.join('\n').slice(0, 1200),
+            status: 'open',
+            createdAt: fs.serverTimestamp(),
+          })
+            .then(function () {
+              if (submitBtn) submitBtn.disabled = false;
+              osForm.classList.add('hidden');
+              if (okEl) okEl.classList.remove('hidden');
+              osForm.reset();
+            })
+            .catch(function (err) {
+              if (submitBtn) submitBtn.disabled = false;
+              showFormError(
+                errEl,
+                err && err.message ? err.message : 'Could not send your support request.'
+              );
+            });
+        } else {
+          if (submitBtn) submitBtn.disabled = false;
+          var waText = encodeURIComponent(lines.join('\n'));
+          if (descEl) {
+            descEl.textContent = isUr
+              ? 'آپ کا پیغام تیار ہے، نیچے واٹس ایپ یا ای میل کے ذریعے فوری ارسال کریں:'
+              : 'Offline mode detected. Send your message directly via WhatsApp or Email below:';
+          }
+          if (fbEl) {
+            fbEl.innerHTML =
+              '<a href="https://wa.me/' +
+              SUPPORT_WHATSAPP_DIGITS +
+              '?text=' +
+              waText +
+              '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">WhatsApp</a>' +
+              '<a href="mailto:' +
+              SUPPORT_EMAIL +
+              '?subject=' +
+              encodeURIComponent('Online Support: ' + name) +
+              '&body=' +
+              waText +
+              '" class="btn btn-outline btn-xs">Email</a>';
+            fbEl.classList.remove('hidden');
+          }
+          osForm.classList.add('hidden');
+          if (okEl) okEl.classList.remove('hidden');
+        }
+      });
+    }
+
+    // Star rating picker click
+    var starWrap = document.getElementById('rev-star-picker');
+    if (starWrap) {
+      starWrap.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-star]') : null;
+        if (!btn) return;
+        state.revRating = Number(btn.getAttribute('data-star')) || 5;
+        renderStarPicker();
+      });
+    }
+
+    // Floating Go to Top button
+    var goTopBtn = document.getElementById('go-to-top-btn');
+    if (goTopBtn) {
+      goTopBtn.addEventListener('click', function () {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+    window.addEventListener('scroll', updateGoToTopVisibility, { passive: true });
+
     // Delegated clicks across the page
     document.addEventListener('click', function (event) {
       var target = event.target;
@@ -2778,6 +3356,7 @@
     state.lang = getInitialLang();
     renderAll();
     bindEvents();
+    initLiveFirebase();
   }
 
   if (document.readyState === 'loading') {

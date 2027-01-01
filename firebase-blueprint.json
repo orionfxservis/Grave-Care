@@ -475,6 +475,38 @@
       },
       "required": ["ownerId", "subject", "category", "message", "status", "createdAt"]
     },
+    "OnlineSupportChat": {
+      "title": "Online Support Chat",
+      "description": "Live 1-to-1 online support conversation between a customer and Admin Customer Support.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "phoneNumber": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "lastMessage": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "lastSender": { "type": "string", "enum": ["user", "admin"] },
+        "unreadByAdmin": { "type": "integer" },
+        "unreadByUser": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userName", "phoneNumber", "status", "lastMessage", "lastSender", "unreadByAdmin", "unreadByUser", "createdAt", "updatedAt"]
+    },
+    "OnlineSupportMessage": {
+      "title": "Online Support Message",
+      "description": "Individual message in a live online support conversation.",
+      "type": "object",
+      "properties": {
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderRole", "senderId", "senderName", "body", "createdAt"]
+    },
     "ExpenseHead": {
       "title": "Expense Category Head",
       "description": "Admin-managed expense head for operational accounting.",
@@ -687,6 +719,8 @@
     "/admin_settings/{settingId}": { "schema": { "$ref": "#/entities/AdminSettings" }, "description": "Admin-controlled platform settings." },
     "/public_site_config/{configId}": { "schema": { "$ref": "#/entities/PublicSiteConfig" }, "description": "Public landing page Hero, About, Contact, Footer, and SEO configuration." },
     "/public_work_progress/{itemId}": { "schema": { "$ref": "#/entities/PublicWorkProgressItem" }, "description": "Publicly approved before/during/after work progress gallery media." },
-    "/public_reviews/{reviewId}": { "schema": { "$ref": "#/entities/PublicCustomerReview" }, "description": "Admin-moderated and approved public customer reviews." }
+    "/public_reviews/{reviewId}": { "schema": { "$ref": "#/entities/PublicCustomerReview" }, "description": "Admin-moderated and approved public customer reviews." },
+    "/onlineSupportChats/{chatId}": { "schema": { "$ref": "#/entities/OnlineSupportChat" }, "description": "Live online support chat threads between users and Admin." },
+    "/onlineSupportChats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/OnlineSupportMessage" }, "description": "Messages inside a live online support chat thread." }
   }
 }

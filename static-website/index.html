@@ -14,13 +14,11 @@
       property="og:description"
       content="Arrange professional grave care for your loved ones in Pakistan, even when you are living abroad. Book cleaning, maintenance, flower placement, and scheduled visits."
     />
-    <meta property="og:image" content="./assets/images/landing_hero_sanctuary_1798373123345.jpg" />
+    <meta property="og:image" content="./assets/og-image.png" />
     <meta name="theme-color" content="#183F32" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23183F32'/%3E%3Cpath d='M32 14c-8 7-14 14-14 23 0 8 6 13 14 13s14-5 14-13c0-9-6-16-14-23z' fill='none' stroke='%23D8C7A2' stroke-width='3'/%3E%3Ccircle cx='32' cy='35' r='4' fill='%23F7F5EF'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
+    <link rel="icon" type="image/png" href="./assets/favicon.png" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -485,24 +483,48 @@
         <!-- SECTION G: CUSTOMER REVIEWS -->
         <section id="reviews" class="section section-canvas">
           <div class="container">
-            <div class="section-header-copy">
-              <p class="eyebrow" data-i18n="reviewsEyebrow">Verified Family Feedback</p>
-              <h2 class="section-title" data-i18n="reviewsTitle">Customer Reviews</h2>
-              <p class="section-desc" data-i18n="reviewsSubtitle">
-                Every review published here is submitted by a genuine family member and approved by
-                our administration team before public display.
-              </p>
+            <div class="reviews-header-row">
+              <div class="section-header-copy">
+                <p class="eyebrow" data-i18n="reviewsEyebrow">Verified Family Feedback</p>
+                <h2 class="section-title" data-i18n="reviewsTitle">Customer Reviews</h2>
+                <p class="section-desc" data-i18n="reviewsSubtitle">
+                  Every review published here is submitted by a genuine family member and approved by
+                  our administration team before public display.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="open-review-modal-btn"
+                class="btn btn-primary btn-sm"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span data-i18n="submitReviewBtn">Submit Review</span>
+              </button>
             </div>
 
-            <div class="reviews-empty-card mt-10">
-              <p class="reviews-empty-title" data-i18n="reviewsEmptyTitle">
-                Verified reviews are published after completed visits
-              </p>
-              <p class="reviews-empty-desc" data-i18n="reviewsEmptyDesc">
-                We never publish placeholder or fabricated testimonials. Genuine family reviews will
-                appear here as soon as they are moderated and approved for public display by our
-                team.
-              </p>
+            <div id="reviews-container" class="mt-10">
+              <div class="reviews-empty-card">
+                <p class="reviews-empty-title" data-i18n="reviewsEmptyTitle">
+                  Verified reviews are published after completed visits
+                </p>
+                <p class="reviews-empty-desc" data-i18n="reviewsEmptyDesc">
+                  We never publish placeholder or fabricated testimonials. Genuine family reviews will
+                  appear here as soon as they are moderated and approved for public display by our
+                  team.
+                </p>
+              </div>
             </div>
           </div>
         </section>
@@ -845,6 +867,26 @@
                   </svg>
                 </a>
               </div>
+
+              <div class="footer-support-wrap">
+                <button type="button" id="footer-online-support-btn" class="footer-support-btn">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    width="16"
+                    height="16"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z" />
+                    <path d="M21 16v2a4 4 0 0 1-4 4h-5" />
+                  </svg>
+                  <span data-i18n="onlineSupportBtn">Online Support</span>
+                </button>
+              </div>
             </div>
 
             <!-- Quick Links -->
@@ -1123,6 +1165,207 @@
         </div>
       </div>
     </div>
+
+    <!-- MODAL 4: Submit Review (Connected to Admin Approval Queue) -->
+    <div
+      id="review-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-modal-title"
+    >
+      <div class="modal-card modal-md modal-flex">
+        <div class="modal-head modal-head-forest">
+          <div>
+            <h3 id="review-modal-title" class="modal-title-light" data-i18n="submitReviewBtn">
+              Submit Review
+            </h3>
+            <p class="modal-kicker-light" data-i18n="reviewModalSub">
+              Genuine family feedback appears publicly after Admin approval.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="modal-close-btn modal-close-light"
+            data-close-modal="review-modal"
+            aria-label="Close review form"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="review-modal-scroll" class="modal-scroll-body">
+          <div id="review-success-box" class="modal-success-box hidden">
+            <div class="modal-success-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <h4 class="modal-success-title" data-i18n="reviewSentTitle">Thank You for Your Review</h4>
+            <p class="modal-success-desc" data-i18n="reviewSentDesc">
+              Your review has been submitted and is pending Admin approval before public display.
+            </p>
+            <button type="button" class="btn btn-primary btn-xs mt-4" data-close-modal="review-modal" data-i18n="doneBtn">
+              Done
+            </button>
+          </div>
+
+          <form id="review-form" class="modal-form" novalidate>
+            <div class="field-group">
+              <label for="rev-name" class="field-label" data-i18n="labelName">Full Name *</label>
+              <input type="text" id="rev-name" class="field-input" maxlength="80" placeholder="Your full name" required />
+            </div>
+
+            <div class="field-row-2">
+              <div class="field-group">
+                <label for="rev-category" class="field-label" data-i18n="reviewCategoryLabel">Service Category *</label>
+                <select id="rev-category" class="field-input"></select>
+              </div>
+              <div class="field-group">
+                <label for="rev-date" class="field-label" data-i18n="reviewDateLabel">Visit Date</label>
+                <input type="date" id="rev-date" class="field-input" />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" data-i18n="reviewRatingLabel">Rating *</label>
+              <div id="rev-star-picker" class="star-picker" role="group" aria-label="Star rating"></div>
+            </div>
+
+            <div class="field-group">
+              <label for="rev-text" class="field-label" data-i18n="reviewTextLabel">Your Review *</label>
+              <textarea id="rev-text" rows="4" class="field-textarea" maxlength="600" placeholder="Share your experience with Grave Care..." required></textarea>
+            </div>
+
+            <label class="consent-row">
+              <input type="checkbox" id="rev-consent" />
+              <span data-i18n="reviewConsent">
+                I confirm this is genuine feedback &amp; approve it for public display after Admin approval.
+              </span>
+            </label>
+
+            <p id="review-error" class="form-error hidden"></p>
+
+            <div class="modal-actions-inline">
+              <button type="button" class="btn btn-outline btn-xs" data-close-modal="review-modal" data-i18n="cancelBtn">
+                Cancel
+              </button>
+              <button type="submit" id="review-submit-btn" class="btn btn-primary btn-xs" data-i18n="submitReviewBtn">
+                Submit Review
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 5: Online Support (Connected to Admin Customer Support) -->
+    <div
+      id="online-support-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="online-support-modal-title"
+    >
+      <div class="modal-card modal-md modal-flex">
+        <div class="modal-head modal-head-forest">
+          <div class="modal-head-left">
+            <span class="modal-icon-gold">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                <path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z" />
+                <path d="M21 16v2a4 4 0 0 1-4 4h-5" />
+              </svg>
+            </span>
+            <div>
+              <h3 id="online-support-modal-title" class="modal-title-light" data-i18n="onlineSupportBtn">
+                Online Support
+              </h3>
+              <p class="modal-kicker-light" data-i18n="onlineSupportSub">
+                Send a message directly to our Customer Support team.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="modal-close-btn modal-close-light"
+            data-close-modal="online-support-modal"
+            aria-label="Close online support"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-scroll-body">
+          <div id="os-success-box" class="modal-success-box hidden">
+            <div class="modal-success-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <h4 class="modal-success-title" data-i18n="osSentTitle">Support Request Sent</h4>
+            <p id="os-success-desc" class="modal-success-desc" data-i18n="osSentDesc">
+              Thank you. Your message has been received by our Customer Support team and we will contact you on your WhatsApp number shortly.
+            </p>
+            <div id="os-fallback-links" class="hidden" style="margin-top:0.75rem;display:flex;flex-wrap:wrap;justify-content:center;gap:0.5rem;"></div>
+            <button type="button" class="btn btn-primary btn-xs mt-4" data-close-modal="online-support-modal" data-i18n="doneBtn">
+              Done
+            </button>
+          </div>
+
+          <form id="online-support-form" class="modal-form" novalidate>
+            <div class="field-group">
+              <label for="os-name" class="field-label" data-i18n="osNameLabel">User Name *</label>
+              <input type="text" id="os-name" class="field-input" maxlength="80" placeholder="Enter your full name" required />
+            </div>
+            <div class="field-group">
+              <label for="os-whatsapp" class="field-label" data-i18n="osWhatsappLabel">WhatsApp No *</label>
+              <input type="tel" id="os-whatsapp" class="field-input" dir="ltr" maxlength="32" placeholder="+44 7700 900000" required />
+            </div>
+            <div class="field-group">
+              <label for="os-email" class="field-label" data-i18n="osEmailLabel">Email (Optional)</label>
+              <input type="email" id="os-email" class="field-input" dir="ltr" maxlength="120" placeholder="name@example.com" />
+            </div>
+            <div class="field-group">
+              <label for="os-message" class="field-label" data-i18n="osMessageLabel">Message *</label>
+              <textarea id="os-message" rows="4" class="field-textarea" maxlength="600" placeholder="How can our Customer Support team help you?" required></textarea>
+            </div>
+            <p id="os-error" class="form-error hidden"></p>
+            <div class="modal-actions-inline">
+              <button type="button" class="btn btn-outline btn-xs" data-close-modal="online-support-modal" data-i18n="cancelBtn">
+                Cancel
+              </button>
+              <button type="submit" id="os-submit-btn" class="btn btn-primary btn-xs" data-i18n="sendMsgBtn">
+                Send Message
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Round Go to Top Button -->
+    <button
+      type="button"
+      id="go-to-top-btn"
+      class="go-to-top-btn"
+      aria-label="Go to top"
+      title="Go to top"
+      aria-hidden="true"
+      tabindex="-1"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m5 12 7-7 7 7" />
+        <path d="M12 19V5" />
+      </svg>
+    </button>
 
     <script src="./script.js" defer></script>
   </body>

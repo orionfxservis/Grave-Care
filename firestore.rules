@@ -456,6 +456,73 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function isValidOnlineSupportChat(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'userName',
+          'phoneNumber',
+          'status',
+          'lastMessage',
+          'lastSender',
+          'unreadByAdmin',
+          'unreadByUser',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'userName',
+          'phoneNumber',
+          'email',
+          'status',
+          'lastMessage',
+          'lastSender',
+          'unreadByAdmin',
+          'unreadByUser',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.userName, 2, 80) &&
+        isBoundedString(data.phoneNumber, 6, 32) &&
+        isOptionalBoundedString(data, 'email', 120) &&
+        data.status in ['open', 'closed'] &&
+        isBoundedString(data.lastMessage, 1, 600) &&
+        data.lastSender in ['user', 'admin'] &&
+        data.unreadByAdmin is int && data.unreadByAdmin >= 0 && data.unreadByAdmin <= 1000 &&
+        data.unreadByUser is int && data.unreadByUser >= 0 && data.unreadByUser <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineSupportMessage(data) {
+      return data.keys().hasAll([
+          'senderRole',
+          'senderId',
+          'senderName',
+          'body',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'senderRole',
+          'senderId',
+          'senderName',
+          'body',
+          'createdAt'
+        ]) &&
+        data.senderRole in ['user', 'admin'] &&
+        isValidId(data.senderId) &&
+        isBoundedString(data.senderName, 1, 80) &&
+        isBoundedString(data.body, 1, 1000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isOnlineSupportOwner(chatId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/onlineSupportChats/$(chatId)) &&
+        get(/databases/$(database)/documents/onlineSupportChats/$(chatId)).data.ownerId == request.auth.uid;
+    }
+
     function isValidCustomerConsent(data) {
       return data.keys().hasAll([
           'ownerId',
@@ -1934,6 +2001,68 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // Live Online Support Chat (Customer <-> Admin Customer Support)
+    match /onlineSupportChats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(chatId) &&
+        chatId == request.auth.uid &&
+        isValidOnlineSupportChat(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().lastSender == 'user' &&
+        incoming().unreadByUser == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(chatId) &&
+        isValidOnlineSupportChat(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'userName',
+              'phoneNumber',
+              'email',
+              'status',
+              'lastMessage',
+              'lastSender',
+              'unreadByAdmin',
+              'unreadByUser',
+              'updatedAt'
+            ]) && (
+              (incoming().lastSender == 'user' && incoming().unreadByUser == existing().unreadByUser) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['unreadByUser', 'updatedAt']) && incoming().unreadByUser == 0)
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(chatId);
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && isValidId(chatId) && (
+          isAdmin() || isOnlineSupportOwner(chatId)
+        );
+        allow create: if isSignedIn() &&
+          isValidId(chatId) &&
+          isValidId(messageId) &&
+          isValidOnlineSupportMessage(incoming()) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            (isAdmin() && incoming().senderRole == 'admin') ||
+            (isOnlineSupportOwner(chatId) && incoming().senderRole == 'user')
+          );
+        allow update, delete: if false;
+      }
     }
   }
 }
